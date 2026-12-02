@@ -12,6 +12,7 @@
 
 # Local configuration
 local.properties
+/app/google-services.json
 *.log
 
 # Android build artifacts

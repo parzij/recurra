@@ -9,6 +9,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import com.parzij.recurra.domain.model.ValidationError
+import com.parzij.recurra.domain.model.ValidationResult
+import com.parzij.recurra.domain.usecase.auth.AuthValidation
+import com.parzij.recurra.ui.components.ScreenFeedback
+import androidx.compose.ui.res.stringResource
+import com.parzij.recurra.ui.components.messageResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -25,15 +31,21 @@ fun LoginScreen(
     onBackClick: () -> Unit = {},
     onRegisterClick: () -> Unit = {},
     onLoginClick: (email: String, password: String) -> Unit = { _, _ -> },
+    state: AuthUiState = AuthUiState(),
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val submitting = state.operation != null
+    val validation = AuthValidation.login(email, password)
+    val canSubmit = !submitting && validation is ValidationResult.Valid
+    val errors = (validation as? ValidationResult.Invalid)?.errors.orEmpty()
+    val invalidEmail = email.isNotBlank() && ValidationError.INVALID_EMAIL in errors
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
         focus.clearFocus()
         keyboard?.hide()
-        onLoginClick(email, password)
+        if (canSubmit) onLoginClick(email, password)
     }
     AuthLayout(
         title = R.string.auth_login_title,
@@ -51,6 +63,9 @@ fun LoginScreen(
                 { email = it },
                 R.string.auth_email,
                 R.drawable.ic_sms,
+                singleLine = false,
+                error = if (invalidEmail) stringResource(ValidationError.INVALID_EMAIL.messageResource())
+                    else state.validationMessage(ValidationError.INVALID_EMAIL),
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions =
@@ -63,10 +78,12 @@ fun LoginScreen(
                 { password = it },
                 R.string.auth_password,
                 keyboardActions = KeyboardActions(onDone = { submit() }),
+                error = state.validationMessage(ValidationError.PASSWORD_REQUIRED),
             )
         }
         Spacer(Modifier.height(20.dp))
-        AuthButton(R.string.welcome_login, submit)
+        AuthButton(R.string.welcome_login, submit, enabled = canSubmit)
+        ScreenFeedback(submitting, state.error)
     }
 }
 

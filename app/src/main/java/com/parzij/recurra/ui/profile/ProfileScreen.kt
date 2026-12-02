@@ -1,5 +1,6 @@
 package com.parzij.recurra.ui.profile
 
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -33,11 +34,17 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
+import com.parzij.recurra.ui.components.ScreenFeedback
+import com.parzij.recurra.ui.session.UiError
 import com.parzij.recurra.ui.components.BottomBarDestination
 import com.parzij.recurra.ui.components.MainScreenScaffold
 import com.parzij.recurra.ui.components.RecurraTopBar
@@ -51,13 +58,18 @@ import com.parzij.recurra.ui.theme.RecurraTheme
 fun ProfileScreen(
     userName: String,
     userEmail: String,
-    subscriptionsCount: Int,
+    subscriptionsCount: Int?,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     onProfileClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onAddClick: () -> Unit = {},
+    loading: Boolean = false,
+    error: UiError? = null,
+    onRetry: () -> Unit = {},
+    signingOut: Boolean = false,
+    reminderSettings: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier) {
         val scrollHeader = maxHeight < 500.dp
@@ -76,16 +88,17 @@ fun ProfileScreen(
                     RecurraTopBar(
                         TopBarScreen.Profile,
                         userName = userName,
-                        onProfileClick = onProfileClick,
                     )
                 }
-                Column(Modifier.padding(horizontal = 30.dp).padding(top = 24.dp, bottom = 120.dp)) {
+                Column(Modifier.padding(horizontal = dimensionResource(R.dimen.screen_margin)).padding(top = 24.dp, bottom = 120.dp)) {
                     UserInformation(userName, userEmail)
                     Spacer(Modifier.height(50.dp))
-                    SubscriptionsCountCard(subscriptionsCount)
+                    if (subscriptionsCount != null) SubscriptionsCountCard(subscriptionsCount)
+                    ScreenFeedback(loading || signingOut, error, onRetry)
                     Spacer(Modifier.height(13.dp))
                     Button(
                         onClick = onLogout,
+                        enabled = !signingOut,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 55.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors =
@@ -102,6 +115,10 @@ fun ProfileScreen(
                             lineHeight = 26.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
+                    }
+                    if (reminderSettings != null) {
+                        Spacer(Modifier.height(24.dp))
+                        reminderSettings()
                     }
                 }
             }
@@ -131,16 +148,46 @@ private fun UserInformation(userName: String, userEmail: String) {
                 fontWeight = FontWeight.Bold,
                 color = colorResource(R.color.black),
             )
-            Text(
-                userEmail,
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyLarge,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = RecurraSlate,
-            )
+            ProfileEmail(userEmail)
         }
+    }
+}
+
+@Composable
+private fun ProfileEmail(email: String) {
+    val style = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 16.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        color = RecurraSlate,
+    )
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val domainStart = email.lastIndexOf('@')
+        val displayEmail = if (domainStart > 0 && measurer.measure(
+                text = email,
+                style = style,
+                softWrap = false,
+                maxLines = 1,
+                constraints = Constraints(maxWidth = constraints.maxWidth),
+            ).didOverflowWidth
+        ) {
+            val domain = email.substring(domainStart)
+            val suffixStart = domain.lastIndexOf('.')
+            val unbrokenDomain = if (suffixStart > 0) {
+                domain.substring(0, suffixStart) + "\u2060.\u2060" + domain.substring(suffixStart + 1)
+            } else {
+                domain
+            }
+            email.substring(0, domainStart) + "\n" + unbrokenDomain
+        } else {
+            email
+        }
+        Text(
+            text = displayEmail,
+            modifier = Modifier.fillMaxWidth().semantics { text = AnnotatedString(email) },
+            style = style,
+        )
     }
 }
 

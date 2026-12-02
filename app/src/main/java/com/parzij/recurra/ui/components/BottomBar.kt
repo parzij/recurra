@@ -54,6 +54,7 @@ fun RecurraBottomBar(
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(RecurraPlum)
                 .navigationBarsPadding()
+                .screenContentWidth()
                 .heightIn(min = 85.dp)
                 .selectableGroup()
                 .padding(horizontal = 10.dp),

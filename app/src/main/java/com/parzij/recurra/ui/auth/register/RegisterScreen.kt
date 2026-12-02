@@ -8,7 +8,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import com.parzij.recurra.domain.model.ValidationError
+import com.parzij.recurra.domain.model.ValidationResult
+import com.parzij.recurra.domain.usecase.auth.AuthValidation
+import com.parzij.recurra.ui.components.ScreenFeedback
+import com.parzij.recurra.ui.theme.RecurraRed
+import androidx.compose.ui.res.stringResource
+import com.parzij.recurra.ui.components.messageResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -35,12 +43,18 @@ fun RegisterScreen(
         ) -> Unit =
         { _, _, _, _, _ ->
         },
+    state: AuthUiState = AuthUiState(),
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var termsAccepted by rememberSaveable { mutableStateOf(false) }
+    val submitting = state.operation != null
+    val validation = AuthValidation.registration(name, email, password, confirmation, termsAccepted)
+    val canSubmit = !submitting && validation is ValidationResult.Valid
+    val errors = (validation as? ValidationResult.Invalid)?.errors.orEmpty()
+    val invalidEmail = email.isNotBlank() && ValidationError.INVALID_EMAIL in errors
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val next =
@@ -69,6 +83,7 @@ fun RegisterScreen(
                 { name = it },
                 R.string.auth_name,
                 R.drawable.ic_user_outline_dark,
+                error = state.validationMessage(ValidationError.NAME_REQUIRED),
                 keyboardOptions =
                     KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -81,6 +96,9 @@ fun RegisterScreen(
                 { email = it },
                 R.string.auth_email,
                 R.drawable.ic_sms,
+                singleLine = false,
+                error = if (invalidEmail) stringResource(ValidationError.INVALID_EMAIL.messageResource())
+                    else state.validationMessage(ValidationError.INVALID_EMAIL),
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = next,
@@ -89,6 +107,10 @@ fun RegisterScreen(
                 password,
                 { password = it },
                 R.string.auth_password,
+                error = if (password.isNotEmpty() && ValidationError.PASSWORD_TOO_SHORT in
+                    errors
+                ) stringResource(ValidationError.PASSWORD_TOO_SHORT.messageResource())
+                else state.validationMessage(ValidationError.PASSWORD_TOO_SHORT),
                 imeAction = ImeAction.Next,
                 keyboardActions = next,
             )
@@ -96,20 +118,29 @@ fun RegisterScreen(
                 confirmation,
                 { confirmation = it },
                 R.string.auth_password_confirmation,
+                error = if (confirmation.isNotEmpty() && ValidationError.PASSWORDS_DO_NOT_MATCH in
+                    errors
+                ) stringResource(ValidationError.PASSWORDS_DO_NOT_MATCH.messageResource())
+                else state.validationMessage(ValidationError.PASSWORDS_DO_NOT_MATCH),
                 keyboardActions = done,
             )
         }
         Spacer(Modifier.height(20.dp))
         AuthConsent(termsAccepted, { termsAccepted = it })
+        state.validationMessage(ValidationError.TERMS_NOT_ACCEPTED)?.let {
+            Text(it, color = RecurraRed)
+        }
         Spacer(Modifier.height(20.dp))
         AuthButton(
             R.string.auth_register_title,
+            enabled = canSubmit,
             onClick = {
                 focus.clearFocus()
                 keyboard?.hide()
                 onRegisterClick(name, email, password, confirmation, termsAccepted)
             },
         )
+        ScreenFeedback(submitting, state.error)
     }
 }
 

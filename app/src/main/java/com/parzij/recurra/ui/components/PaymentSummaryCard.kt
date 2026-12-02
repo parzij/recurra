@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
@@ -61,13 +62,14 @@ internal fun PaymentSummaryCard(
     subtitle: String,
     amount: String,
     modifier: Modifier = Modifier,
+    minimumHeight: Dp = 80.dp,
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .background(RecurraTeal, RoundedCornerShape(20.dp))
-                .heightIn(min = 80.dp)
+                .heightIn(min = minimumHeight)
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
