@@ -1,5 +1,7 @@
 package com.parzij.recurra.ui.welcome
 
+import com.parzij.recurra.ui.components.screenContentWidth
+import androidx.compose.ui.res.dimensionResource
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
+import com.parzij.recurra.ui.components.Logo
 import com.parzij.recurra.ui.theme.OnestFontFamily
 import com.parzij.recurra.ui.theme.RecurraBackground
 import com.parzij.recurra.ui.theme.RecurraNavy
@@ -71,15 +76,15 @@ fun WelcomeScreen(
                 .fillMaxSize()
                 .background(RecurraBackground)
                 .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
+                .screenContentWidth().verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 15.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.screen_margin))) {
             Logo()
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 39.dp).padding(top = 40.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.form_margin)).padding(top = 40.dp)
         ) {
             WelcomeHeader(modifier = Modifier.fillMaxWidth())
 
@@ -141,15 +146,6 @@ fun WelcomeScreen(
             }
         }
     }
-}
-
-@Composable
-fun Logo(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(id = R.drawable.logo_recurra),
-        contentDescription = stringResource(id = R.string.app_name),
-        modifier = modifier.size(width = 153.dp, height = 38.dp),
-    )
 }
 
 @Composable
@@ -333,7 +329,7 @@ fun SubscriptionRow(
 
 @Composable
 fun FeaturesCard(modifier: Modifier = Modifier) {
-    Row(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -345,28 +341,36 @@ fun FeaturesCard(modifier: Modifier = Modifier) {
                     shape = RoundedCornerShape(20.dp),
                 )
                 .padding(horizontal = 8.dp, vertical = 18.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        FeatureItem(
-            icon = R.drawable.ic_refresh_circle,
-            title = stringResource(R.string.welcome_feature_subscriptions),
-            backgroundColor = RecurraSand,
-            modifier = Modifier.weight(1f),
-        )
+        val fontScale = LocalDensity.current.fontScale
+        val columns = (maxWidth / (84.dp * fontScale)).toInt().coerceIn(1, 3)
+        val itemWidth = with(LocalDensity.current) { (constraints.maxWidth / columns).toDp() }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FeatureItem(
+                icon = R.drawable.ic_refresh_circle,
+                title = stringResource(R.string.welcome_feature_subscriptions),
+                backgroundColor = RecurraSand,
+                modifier = Modifier.width(itemWidth),
+            )
 
-        FeatureItem(
-            icon = R.drawable.ic_tick_circle,
-            title = stringResource(R.string.welcome_feature_payments),
-            backgroundColor = RecurraWelcomeMint,
-            modifier = Modifier.weight(1f),
-        )
+            FeatureItem(
+                icon = R.drawable.ic_tick_circle,
+                title = stringResource(R.string.welcome_feature_payments),
+                backgroundColor = RecurraWelcomeMint,
+                modifier = Modifier.width(itemWidth),
+            )
 
-        FeatureItem(
-            icon = R.drawable.ic_chart,
-            title = stringResource(R.string.welcome_feature_statistics),
-            backgroundColor = RecurraWelcomeRose,
-            modifier = Modifier.weight(1f),
-        )
+            FeatureItem(
+                icon = R.drawable.ic_chart,
+                title = stringResource(R.string.welcome_feature_statistics),
+                backgroundColor = RecurraWelcomeRose,
+                modifier = Modifier.width(itemWidth),
+            )
+        }
     }
 }
 
@@ -404,6 +408,8 @@ fun FeatureItem(
     }
 }
 
+@Preview(name = "Compact · large text", widthDp = 320, heightDp = 640, fontScale = 1.5f)
+@Preview(name = "Tablet", widthDp = 840, heightDp = 900)
 @Preview(showSystemUi = true)
 @Composable
 fun WelcomeScreenPreview() {

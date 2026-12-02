@@ -1,36 +1,55 @@
 package com.parzij.recurra.ui.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.withResumed
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import com.parzij.recurra.BuildConfig
+import com.parzij.recurra.di.RecurraViewModelFactory
+import com.parzij.recurra.notification.ReminderDestination
+import com.parzij.recurra.ui.profile.ReminderSettingsSection
+import com.parzij.recurra.ui.profile.ReminderSettingsViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import com.parzij.recurra.ui.auth.AuthOperation
+import com.parzij.recurra.ui.auth.AuthSessionUi
+import com.parzij.recurra.ui.auth.AuthViewModel
+import com.parzij.recurra.ui.auth.SessionStatusScreen
 import com.parzij.recurra.ui.auth.login.LoginScreen
 import com.parzij.recurra.ui.auth.register.RegisterScreen
-import com.parzij.recurra.ui.home.DemoHomeSubscriptions
 import com.parzij.recurra.ui.home.HomeScreen
-import com.parzij.recurra.ui.home.SubscriptionUi
-import com.parzij.recurra.ui.home.SubscriptionUiListSaver
+import com.parzij.recurra.ui.home.HomeViewModel
 import com.parzij.recurra.ui.payments.PaymentsScreen
+import com.parzij.recurra.ui.payments.PaymentsViewModel
 import com.parzij.recurra.ui.profile.ProfileScreen
-import com.parzij.recurra.ui.subscriptions.AddSubscriptionForm
+import com.parzij.recurra.ui.profile.ProfileViewModel
+import com.parzij.recurra.ui.session.toDomainPeriod
 import com.parzij.recurra.ui.subscriptions.CreateSubscriptionScreen
+import com.parzij.recurra.ui.subscriptions.CreateSubscriptionViewModel
+import com.parzij.recurra.ui.subscriptions.EditSubscriptionBottomSheet
+import com.parzij.recurra.ui.subscriptions.EditSubscriptionViewModel
+import com.parzij.recurra.ui.subscriptions.SubscriptionSubmission
 import com.parzij.recurra.ui.theme.NavigationBarAppearance
 import com.parzij.recurra.ui.welcome.WelcomeScreen
-import java.util.UUID
+
+private const val NavigationFadeMillis = 180
 
 private object Routes {
     const val Welcome = "welcome"
     const val Register = "register"
     const val Login = "login"
-    const val Main = "main"
     const val Home = "home"
     const val Payments = "payments"
     const val Profile = "profile"
@@ -39,169 +58,249 @@ private object Routes {
 
 @Composable
 fun RecurraNavHost(
-    onRegister: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
-    onLogin: (String, String) -> Unit = { _, _ -> },
-    enableDebugUiDemo: Boolean = BuildConfig.DEBUG,
-    onLogout: () -> Unit = {},
-    onAddSubscription: ((AddSubscriptionForm) -> Unit)? = null,
+    auth: AuthViewModel,
+    phase: AuthSessionUi,
+    factory: RecurraViewModelFactory,
+    reminder: ReminderDestination?,
+    onReminderHandled: () -> Unit,
 ) {
-    val navController = rememberNavController()
-    val uiDemo = BuildConfig.DEBUG && enableDebugUiDemo
-
-    var userName by rememberSaveable { mutableStateOf("") }
-    var userEmail by rememberSaveable { mutableStateOf("") }
-    var subscriptions by
-        rememberSaveable(uiDemo, stateSaver = SubscriptionUiListSaver) {
-            mutableStateOf(if (uiDemo) DemoHomeSubscriptions else emptyList())
+    val stores: SessionNavigationStore = viewModel()
+    if (phase is AuthSessionUi.Ready) {
+        val navigation = remember(stores, phase.user.id, phase.sessionId) {
+            stores.protectedNavigation(phase)
         }
-    val entry by navController.currentBackStackEntryAsState()
-    val mainScreen =
-        entry?.destination?.route in setOf(Routes.Home, Routes.Payments, Routes.Profile)
-    NavigationBarAppearance(mainScreen)
+        key(navigation.key) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides navigation) {
+                ProtectedNavHost(auth, factory, navigation, phase, reminder, onReminderHandled)
+            }
+        }
+    } else {
+        SideEffect {
+            stores.clearProtected(phase is AuthSessionUi.LoadingProfile || phase is AuthSessionUi.NeedsProfile)
+        }
+        if (phase == AuthSessionUi.SignedOut) {
+            AuthNavHost(auth, if (stores.hadAuthenticatedSession) Routes.Login else Routes.Welcome)
+        } else {
+            SessionStatusScreen(auth)
+        }
+    }
+}
 
-    NavHost(navController = navController, startDestination = Routes.Welcome) {
+@Composable
+private fun AuthNavHost(auth: AuthViewModel, start: String) {
+    val controller = rememberNavController()
+    NavigationBarAppearance(false)
+    fun navigate(route: String) {
+        auth.clearFormFeedback()
+        controller.navigateAuth(route, start)
+    }
+    NavHost(
+        controller,
+        startDestination = start,
+        enterTransition = { fadeIn(tween(NavigationFadeMillis)) },
+        exitTransition = { fadeOut(tween(NavigationFadeMillis)) },
+    ) {
         composable(Routes.Welcome) {
             WelcomeScreen(
-                onStartClick = { navController.navigateAuth(Routes.Register) },
-                onLoginClick = { navController.navigateAuth(Routes.Login) },
+                onStartClick = { navigate(Routes.Register) },
+                onLoginClick = { navigate(Routes.Login) },
             )
         }
         composable(Routes.Register) {
+            val state by auth.uiState.collectAsStateWithLifecycle()
             RegisterScreen(
-                onBackClick = { navController.popBackStack() },
-                onLoginClick = { navController.navigateAuth(Routes.Login) },
-                onRegisterClick = { name, email, password, confirmation, accepted ->
-                    onRegister(name, email, password, confirmation, accepted)
-                    if (uiDemo) {
-                        userName = name.trim()
-                        userEmail = email.trim()
-                        navController.navigateMain()
-                    }
-                },
+                onBackClick = { auth.clearFormFeedback(); controller.popBackStack() },
+                onLoginClick = { navigate(Routes.Login) },
+                onRegisterClick = auth::register,
+                state = state,
             )
         }
         composable(Routes.Login) {
+            val state by auth.uiState.collectAsStateWithLifecycle()
             LoginScreen(
                 onBackClick = {
-                    if (!navController.popBackStack()) {
-                        navController.navigate(Routes.Welcome) { launchSingleTop = true }
-                    }
+                    auth.clearFormFeedback()
+                    if (controller.previousBackStackEntry == null) controller.navigate(Routes.Welcome)
+                    else controller.popBackStack()
                 },
-                onRegisterClick = { navController.navigateAuth(Routes.Register) },
-                onLoginClick = { email, password ->
-                    onLogin(email, password)
-                    if (uiDemo) {
-                        userEmail = email.trim()
-                        userName = ""
-                        navController.navigateMain()
-                    }
-                },
+                onRegisterClick = { navigate(Routes.Register) },
+                onLoginClick = auth::signIn,
+                state = state,
             )
         }
+    }
+}
 
-        if (uiDemo) {
-            composable(Routes.Add) {
-                CreateSubscriptionScreen(
-                    onCancel = { navController.popBackStack() },
-                    onAddSubscription = { form ->
-                        onAddSubscription?.invoke(form)
-                        subscriptions =
-                            subscriptions +
-                                SubscriptionUi(
-                                    id = UUID.randomUUID().toString(),
-                                    name = form.service,
-                                    price = "${form.amount} ₽",
-                                    initial =
-                                        form.service
-                                            .trim()
-                                            .firstOrNull()
-                                            ?.uppercaseChar()
-                                            ?.toString()
-                                            .orEmpty(),
-                                    billingPeriod = form.period,
-                                    billingDate = form.date,
-                                )
-                        navController.popBackStack()
-                    },
-                )
+@Composable
+private fun ProtectedNavHost(
+    auth: AuthViewModel,
+    factory: RecurraViewModelFactory,
+    navigation: ProtectedNavigation,
+    session: AuthSessionUi.Ready,
+    reminder: ReminderDestination?,
+    onReminderHandled: () -> Unit,
+) {
+    val controller = rememberNavController()
+    val isCurrentSession = {
+        (auth.uiState.value.session as? AuthSessionUi.Ready)?.sessionId == session.sessionId
+    }
+    val entry by controller.currentBackStackEntryAsState()
+    NavigationBarAppearance(entry?.destination?.route != Routes.Add)
+    val subscriptions = auth.sessionSubscriptions
+    val screens = remember(factory, subscriptions, session.user.id) {
+        factory.screens(subscriptions, session.user.id)
+    }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val acknowledgeReminder by rememberUpdatedState(onReminderHandled)
+    LaunchedEffect(reminder) {
+        if (reminder != null) {
+            val accessible = if (session.user.id != reminder.uid) false else try {
+                withTimeoutOrNull(5_000) { factory.canOpenSubscription(reminder.subscriptionId) } == true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
             }
-            navigation(startDestination = Routes.Home, route = Routes.Main) {
-                composable(Routes.Home) {
-                    HomeScreen(
-                        userName = userName,
-                        subscriptions = subscriptions,
-                        onSubscriptionsChange = { subscriptions = it },
-                        onHomeClick = { navController.navigateTab(Routes.Home) },
-                        onPaymentsClick = { navController.navigateTab(Routes.Payments) },
-                        onProfileClick = { navController.navigateTab(Routes.Profile) },
-                        onAddClick = {
-                            navController.navigate(Routes.Add) { launchSingleTop = true }
-                        },
-                    )
+            if (isCurrentSession()) {
+                controller.navigateTab(Routes.Home)
+                if (accessible) {
+                    editing = reminder.subscriptionId
+                } else {
+                    editing = null
+                    navigation.clearEditor()
                 }
-                composable(Routes.Payments) {
-                    PaymentsScreen(
-                        userName = userName,
-                        onHomeClick = { navController.navigateTab(Routes.Home) },
-                        onPaymentsClick = { navController.navigateTab(Routes.Payments) },
-                        onProfileClick = { navController.navigateTab(Routes.Profile) },
-                        onAddClick = {
-                            navController.navigate(Routes.Add) { launchSingleTop = true }
-                        },
-                    )
-                }
-                composable(Routes.Profile) {
-                    ProfileScreen(
-                        userName = userName,
-                        userEmail = userEmail,
-                        subscriptionsCount = subscriptions.size,
-                        onLogout = {
-                            onLogout()
-                            userName = ""
-                            userEmail = ""
-                            subscriptions = DemoHomeSubscriptions
+                acknowledgeReminder()
+            }
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { factory.reminders?.ready(session.user.id) }
+    val openEditor: (String) -> Unit = { editing = it }
+    val openHome = { controller.navigateTab(Routes.Home) }
+    val openPayments = { controller.navigateTab(Routes.Payments) }
+    val openProfile = { controller.navigateTab(Routes.Profile) }
+    val openAdd: () -> Unit = { controller.navigate(Routes.Add) { launchSingleTop = true } }
 
-                            listOf(
-                                    Routes.Main,
-                                    Routes.Home,
-                                    Routes.Payments,
-                                    Routes.Profile,
-                                    Routes.Add,
-                                    Routes.Register,
-                                    Routes.Login,
-                                )
-                                .forEach {
-                                    navController.clearBackStack(it)
-                                }
-                            navController.navigate(Routes.Login) {
-                                popUpTo(navController.graph.id)
-                                launchSingleTop = true
-                            }
-                        },
-                        onHomeClick = { navController.navigateTab(Routes.Home) },
-                        onPaymentsClick = { navController.navigateTab(Routes.Payments) },
-                        onProfileClick = { navController.navigateTab(Routes.Profile) },
-                        onAddClick = {
-                            navController.navigate(Routes.Add) { launchSingleTop = true }
-                        },
-                    )
+    NavHost(
+        controller,
+        startDestination = Routes.Home,
+        enterTransition = { fadeIn(tween(NavigationFadeMillis)) },
+        exitTransition = { fadeOut(tween(NavigationFadeMillis)) },
+    ) {
+        composable(Routes.Home) {
+            val model: HomeViewModel = viewModel(factory = screens)
+            val state by model.uiState.collectAsStateWithLifecycle()
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshDate() }
+            HomeScreen(
+                userName = state.userName,
+                subscriptions = state.subscriptions,
+                statistics = state.statistics,
+                nextPayment = state.nextPayment,
+                activeCount = state.activeSubscriptionCount,
+                onSubscriptionLongClick = openEditor,
+                onSubscriptionClick = openEditor,
+                onHomeClick = openHome,
+                onPaymentsClick = openPayments,
+                onProfileClick = openProfile,
+                onAddClick = openAdd,
+                loading = state.loading,
+                error = state.error,
+                onRetry = model::retry,
+            )
+        }
+        composable(Routes.Payments) {
+            val model: PaymentsViewModel = viewModel(factory = screens)
+            val state by model.uiState.collectAsStateWithLifecycle()
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshDate() }
+            PaymentsScreen(
+                userName = state.userName,
+                payments = state.payments,
+                monthlyTotal = state.monthlyTotal,
+                onPaymentClick = openEditor,
+                onHomeClick = openHome,
+                onPaymentsClick = openPayments,
+                onProfileClick = openProfile,
+                onAddClick = openAdd,
+                loading = state.loading,
+                error = state.error,
+                onRetry = model::retry,
+            )
+        }
+        composable(Routes.Profile) {
+            val model: ProfileViewModel = viewModel(factory = screens)
+            val state by model.uiState.collectAsStateWithLifecycle()
+            val authState by auth.uiState.collectAsStateWithLifecycle()
+            val reminderModel: ReminderSettingsViewModel? =
+                if (factory.reminders != null) viewModel(factory = screens) else null
+            ProfileScreen(
+                userName = state.userName,
+                userEmail = state.email,
+                subscriptionsCount = state.subscriptionCount,
+                onLogout = auth::signOut,
+                signingOut = authState.operation == AuthOperation.SIGN_OUT,
+                onHomeClick = openHome,
+                onPaymentsClick = openPayments,
+                onProfileClick = openProfile,
+                onAddClick = openAdd,
+                loading = state.loading,
+                error = state.error,
+                onRetry = { model.retry(); auth.retry() },
+                reminderSettings = reminderModel?.let { { ReminderSettingsSection(it) } },
+            )
+        }
+        composable(Routes.Add) { route ->
+            val model: CreateSubscriptionViewModel = viewModel(factory = screens)
+            val state by model.uiState.collectAsStateWithLifecycle()
+            val result = (state.submission as? SubscriptionSubmission.Confirmed)?.result
+            LaunchedEffect(result?.sequence, route) {
+                if (result != null) route.lifecycle.withResumed {
+                    if (isCurrentSession() && controller.currentBackStackEntry == route && controller.popBackStack()) {
+                        model.acknowledgeResult(result.sequence)
+                    }
                 }
             }
+            CreateSubscriptionScreen(
+                state,
+                onCancel = { controller.popBackStack() },
+                onSubmit = model::submit,
+                onServiceChange = model::changeTitle,
+                onAmountChange = model::changePrice,
+                onDateChange = model::changeDate,
+                onPeriodSelected = { model.changePeriod(it.toDomainPeriod()) },
+            )
+        }
+    }
+    editing?.let { id ->
+        key(id) {
+            val owner = remember(navigation, id) { navigation.editorFor(id) }
+            val editor = remember(factory, subscriptions, id) { factory.editor(subscriptions, id) }
+            val model: EditSubscriptionViewModel = viewModel(owner, factory = editor)
+            val state by model.uiState.collectAsStateWithLifecycle(lifecycleOwner = LocalLifecycleOwner.current)
+            EditSubscriptionBottomSheet(
+                state,
+                onDismiss = {
+                    editing = null
+                    navigation.clearEditor()
+                },
+                onResultHandled = model::acknowledgeResult,
+                isCurrentSession = isCurrentSession,
+                onServiceChange = model::changeTitle,
+                onAmountChange = model::changePrice,
+                onDateChange = model::changeDate,
+                onPeriodSelected = { model.changePeriod(it.toDomainPeriod()) },
+                onRetry = model::retryLoad,
+                onSave = model::save,
+                onPause = model::pause,
+                onDelete = model::delete,
+                onResume = model::resume,
+            )
         }
     }
 }
 
-private fun NavHostController.navigateMain() {
-    navigate(Routes.Main) {
-        popUpTo(graph.id)
-        launchSingleTop = true
-    }
-}
-
-private fun NavHostController.navigateAuth(route: String) {
+private fun NavHostController.navigateAuth(route: String, start: String) {
     if (currentDestination?.route == route) return
     navigate(route) {
-        popUpTo(Routes.Welcome) { saveState = true }
+        popUpTo(start) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }

@@ -1,24 +1,21 @@
 package com.parzij.recurra
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.parzij.recurra.di.AppContainer
+import com.parzij.recurra.notification.ReminderDestination
+import com.parzij.recurra.di.RecurraViewModelFactory
 import com.parzij.recurra.ui.auth.AuthFlow
+import com.parzij.recurra.ui.auth.AuthViewModel
 
 @Composable
-fun RecurraApp() {
-    val context = LocalContext.current
-    var demoNoticeShown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (BuildConfig.DEBUG && !demoNoticeShown) {
-            Toast.makeText(context, R.string.debug_ui_demo_notice, Toast.LENGTH_LONG).show()
-            demoNoticeShown = true
-        }
-    }
-    AuthFlow()
+fun RecurraApp(
+    container: AppContainer,
+    reminder: ReminderDestination? = null,
+    onReminderHandled: () -> Unit = {},
+) {
+    val factory = remember(container) { RecurraViewModelFactory(container) }
+    val auth: AuthViewModel = viewModel(factory = factory.auth)
+    AuthFlow(auth, factory, reminder, onReminderHandled)
 }

@@ -1,5 +1,8 @@
 package com.parzij.recurra.ui.auth
 
+import com.parzij.recurra.ui.components.Logo
+import com.parzij.recurra.ui.components.screenContentWidth
+import androidx.compose.ui.res.dimensionResource
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
@@ -60,14 +63,14 @@ internal fun AuthLayout(
                 .background(RecurraBackground)
                 .safeDrawingPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .screenContentWidth().verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 24.dp)
     ) {
         AuthHeader(onBackClick = onBackClick)
 
         val logoBottomInset = (AuthHeaderHeight - AuthLogoHeight) / 2
         Spacer(Modifier.height(logoToContentSpacing - logoBottomInset))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 39.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = dimensionResource(R.dimen.form_margin))) {
             Text(
                 stringResource(title),
                 modifier = Modifier.fillMaxWidth(),
@@ -115,12 +118,7 @@ internal fun AuthHeader(onBackClick: () -> Unit, modifier: Modifier = Modifier) 
                 modifier = Modifier.size(32.dp),
             )
         }
-        Image(
-            painterResource(R.drawable.logo_recurra),
-            contentDescription = stringResource(R.string.app_name),
-            modifier =
-                Modifier.align(Alignment.Center).size(width = 153.dp, height = AuthLogoHeight),
-        )
+        Logo(Modifier.align(Alignment.Center))
     }
 }
 
@@ -135,6 +133,8 @@ internal fun AuthTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
+    error: String? = null,
+    singleLine: Boolean = true,
 ) {
     val fieldLabel = stringResource(placeholder)
     OutlinedTextField(
@@ -150,7 +150,9 @@ internal fun AuthTextField(
             )
         },
         trailingIcon = trailingIcon,
-        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        singleLine = singleLine,
         shape = RoundedCornerShape(16.dp),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -180,6 +182,7 @@ internal fun AuthPasswordField(
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    error: String? = null,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     val fieldName = stringResource(placeholder)
@@ -194,6 +197,7 @@ internal fun AuthPasswordField(
         keyboardActions = keyboardActions,
         visualTransformation =
             if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        error = error,
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
@@ -213,16 +217,13 @@ internal fun AuthPasswordField(
 }
 
 @Composable
-internal fun AuthButton(@StringRes text: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AuthButton(@StringRes text: Int, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = RoundedCornerShape(18.dp),
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = RecurraPlum,
-                contentColor = colorResource(R.color.white),
-            ),
+        colors = recurraPrimaryButtonColors(),
     ) {
         Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
     }

@@ -24,18 +24,25 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
+import com.parzij.recurra.domain.model.ValidationError
+import com.parzij.recurra.ui.components.messageResource
 import com.parzij.recurra.ui.theme.*
 import java.time.Instant
 import java.time.LocalDate
@@ -77,14 +84,6 @@ internal val FieldTextStyle =
         color = Color.Black,
     )
 
-internal fun AddSubscriptionForm.hasValidAmount(): Boolean =
-    amount.replace(',', '.').let {
-        it.matches(Regex("[0-9]+([.][0-9]+)?")) && it.toBigDecimalOrNull()?.signum() == 1
-    }
-
-internal fun AddSubscriptionForm.isValid(): Boolean =
-    service.isNotBlank() && hasValidAmount() && date != null
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SubscriptionFormFields(
@@ -93,36 +92,36 @@ internal fun SubscriptionFormFields(
     onAmountChange: (String) -> Unit,
     onDateChange: (LocalDate) -> Unit,
     onPeriodSelected: (BillingPeriod) -> Unit,
-    showErrors: Boolean = false,
+    errors: Set<ValidationError> = emptySet(),
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val serviceError = showErrors && form.service.isBlank()
-    val amountError = showErrors && !form.hasValidAmount()
-    val dateError = showErrors && form.date == null
+    val serviceError = errors.message(ValidationError.TITLE_REQUIRED)
+    val amountError = errors.message(ValidationError.INVALID_PRICE, ValidationError.PRICE_OUT_OF_RANGE)
+    val dateError = errors.message(ValidationError.FIRST_PAYMENT_DATE_REQUIRED)
     Column {
-        FormField("Сервис", if (serviceError) "Введите название сервиса" else null) {
+        FormField("Сервис", serviceError) {
             SubscriptionTextField(form.service, onServiceChange, "Сервис", "Название сервиса")
         }
         Spacer(Modifier.height(15.dp))
-        FormField("Сумма списания", if (amountError) "Введите сумму больше нуля" else null) {
+        FormField("Сумма списания", amountError) {
             SubscriptionTextField(
                 form.amount,
                 onAmountChange,
                 "Сумма списания",
-                "",
+                stringResource(R.string.subscription_amount_placeholder),
                 suffix = "₽",
                 icon = R.drawable.ic_receipt_text,
                 keyboardOptions =
                     KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
+                        keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done,
                     ),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             )
         }
         Spacer(Modifier.height(15.dp))
-        FormField("Дата списания", if (dateError) "Выберите дату списания" else null) {
+        FormField("Дата списания", dateError) {
             Row(
                 Modifier.fillMaxWidth()
                     .heightIn(min = 55.dp)
@@ -152,7 +151,7 @@ internal fun SubscriptionFormFields(
             }
         }
         Spacer(Modifier.height(15.dp))
-        FormField("Периодичность") { BillingPeriodSelector(form.period, onPeriodSelected) }
+        FormField("Периодичность", errors.message(ValidationError.BILLING_PERIOD_REQUIRED)) { BillingPeriodSelector(form.period, onPeriodSelected) }
     }
     if (showDatePicker) {
         val context = LocalContext.current
@@ -175,7 +174,31 @@ internal fun SubscriptionFormFields(
                     initialSelectedDateMillis =
                         form.date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
                 )
+            val colors = DatePickerDefaults.colors(
+                containerColor = RecurraBackground,
+                titleContentColor = RecurraSlate,
+                headlineContentColor = RecurraNavy,
+                weekdayContentColor = RecurraSlate,
+                subheadContentColor = RecurraNavy,
+                navigationContentColor = RecurraPlum,
+                yearContentColor = RecurraNavy,
+                currentYearContentColor = RecurraTeal,
+                selectedYearContentColor = Color.White,
+                selectedYearContainerColor = RecurraPlum,
+                dayContentColor = RecurraNavy,
+                selectedDayContentColor = Color.White,
+                selectedDayContainerColor = RecurraPlum,
+                todayContentColor = RecurraTeal,
+                todayDateBorderColor = RecurraTeal,
+                dividerColor = RecurraSand,
+                dateTextFieldColors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = RecurraPlum,
+                    unfocusedBorderColor = RecurraSand,
+                    cursorColor = RecurraPlum,
+                ),
+            )
             DatePickerDialog(
+                colors = colors,
                 onDismissRequest = { showDatePicker = false },
                 confirmButton = {
                     TextButton(
@@ -203,6 +226,7 @@ internal fun SubscriptionFormFields(
                 ) {
                     DatePicker(
                         state = picker,
+                        colors = colors,
                         dateFormatter =
                             remember {
                                 DatePickerDefaults.dateFormatter(selectedDateSkeleton = "ddMMyyyy")
@@ -219,20 +243,21 @@ internal fun SubscriptionPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 55.dp),
         shape = FieldShape,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        colors =
-            ButtonDefaults.buttonColors(containerColor = RecurraPlum, contentColor = Color.White),
+        colors = recurraPrimaryButtonColors(),
     ) {
         Text(
             text,
             style =
                 FieldTextStyle.copy(
-                    color = Color.White,
+                    color = LocalContentColor.current,
                     fontSize = 20.sp,
                     lineHeight = 26.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -259,6 +284,20 @@ private fun FormField(label: String, error: String? = null, content: @Composable
         )
 }
 
+private fun inlineSuffix(suffix: String) = VisualTransformation { value ->
+    if (value.isEmpty()) {
+        TransformedText(value, OffsetMapping.Identity)
+    } else {
+        TransformedText(
+            value + AnnotatedString("\u00A0$suffix"),
+            object : OffsetMapping {
+                override fun originalToTransformed(offset: Int): Int = offset
+                override fun transformedToOriginal(offset: Int): Int = offset.coerceAtMost(value.length)
+            },
+        )
+    }
+}
+
 @Composable
 private fun SubscriptionTextField(
     value: String,
@@ -273,7 +312,10 @@ private fun SubscriptionTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        singleLine = true,
+        singleLine = suffix == null,
+        visualTransformation = remember(suffix) {
+            if (suffix == null) VisualTransformation.None else inlineSuffix(suffix)
+        },
         textStyle = FieldTextStyle,
         cursorBrush = SolidColor(RecurraPlum),
         keyboardOptions = keyboardOptions,
@@ -288,21 +330,10 @@ private fun SubscriptionTextField(
                 Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (suffix != null) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f, fill = false).width(IntrinsicSize.Min)) { inner() }
-                        Text(
-                            if (value.isEmpty()) suffix else " $suffix",
-                            style = FieldTextStyle,
-                            color = Color.Black,
-                        )
-                    }
-                } else {
-                    Box(Modifier.weight(1f)) {
-                        if (value.isEmpty())
-                            Text(placeholder, style = FieldTextStyle, color = RecurraSlate)
-                        inner()
-                    }
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty() && placeholder.isNotEmpty())
+                        Text(placeholder, style = FieldTextStyle, color = RecurraSlate)
+                    inner()
                 }
                 if (icon != null) {
                     Spacer(Modifier.width(12.dp))
@@ -359,3 +390,7 @@ fun BillingPeriodSelector(
         }
     }
 }
+
+@Composable
+private fun Set<ValidationError>.message(vararg candidates: ValidationError): String? =
+    candidates.firstOrNull { it in this }?.let { stringResource(it.messageResource()) }

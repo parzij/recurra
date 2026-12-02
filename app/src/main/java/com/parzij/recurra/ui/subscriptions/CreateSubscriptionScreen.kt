@@ -1,6 +1,9 @@
 package com.parzij.recurra.ui.subscriptions
 
-import androidx.compose.foundation.Image
+import com.parzij.recurra.ui.components.Logo
+import com.parzij.recurra.ui.components.screenContentWidth
+import androidx.compose.ui.res.dimensionResource
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,53 +16,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
+import com.parzij.recurra.ui.components.ScreenFeedback
 import com.parzij.recurra.ui.theme.*
 import java.time.LocalDate
 
 @Composable
-fun CreateSubscriptionScreen(
+internal fun CreateSubscriptionScreen(
+    state: CreateSubscriptionUiState,
     onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-    onAddSubscription: ((AddSubscriptionForm) -> Unit)? = null,
-) {
-    var service by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var dateEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var period by rememberSaveable { mutableStateOf(BillingPeriod.MONTH) }
-    AddSubscriptionContent(
-        form =
-            AddSubscriptionForm(service, amount, dateEpochDay?.let(LocalDate::ofEpochDay), period),
-        onServiceChange = { service = it },
-        onAmountChange = { amount = it },
-        onDateChange = { dateEpochDay = it.toEpochDay() },
-        onPeriodSelected = { period = it },
-        onAddSubscription = onAddSubscription,
-        onCancel = onCancel,
-        modifier = modifier,
-    )
-}
-
-@Composable
-internal fun AddSubscriptionContent(
-    form: AddSubscriptionForm,
+    onSubmit: () -> Unit,
     onServiceChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
     onDateChange: (LocalDate) -> Unit,
     onPeriodSelected: (BillingPeriod) -> Unit,
-    onAddSubscription: ((AddSubscriptionForm) -> Unit)?,
-    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var submitted by rememberSaveable { mutableStateOf(false) }
-    var handlerMissing by rememberSaveable { mutableStateOf(false) }
+    val saving = state.submission == SubscriptionSubmission.Saving
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val cancel = { if (saving) confirmLeave = true else onCancel() }
+    BackHandler(enabled = saving, onBack = cancel)
+    if (confirmLeave) {
+        PendingWriteDialog(onDismiss = { confirmLeave = false }, onLeave = onCancel)
+    }
     val focus = LocalFocusManager.current
+    val draft = state.draft
+    val validationErrors = draft.validationErrors()
 
     Column(
         modifier
@@ -67,10 +54,10 @@ internal fun AddSubscriptionContent(
             .background(RecurraBackground)
             .safeDrawingPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 30.dp, vertical = 30.dp)
+            .screenContentWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = dimensionResource(R.dimen.screen_margin), vertical = 30.dp)
     ) {
-        Image(painterResource(R.drawable.logo_recurra), "Recurra", Modifier.size(153.dp, 38.dp))
+        Logo()
         Spacer(Modifier.height(25.dp))
         Text(
             "Новая подписка",
@@ -93,39 +80,29 @@ internal fun AddSubscriptionContent(
         )
         Spacer(Modifier.height(50.dp))
         SubscriptionFormFields(
-            form,
+            draft.toForm(),
             onServiceChange,
             onAmountChange,
             onDateChange,
             onPeriodSelected,
-            showErrors = submitted,
+            errors = state.fieldErrors + draft.visibleErrors(validationErrors),
         )
         Spacer(Modifier.height(50.dp))
         SubscriptionPrimaryButton(
             text = "Добавить подписку",
+            enabled = state.submission.canSubmit() && validationErrors.isEmpty(),
             onClick = {
                 focus.clearFocus()
-                submitted = true
-                handlerMissing = false
-                if (form.isValid()) {
-                    if (onAddSubscription != null) onAddSubscription(form)
-                    else handlerMissing = true
-                }
+                onSubmit()
             },
         )
-        if (handlerMissing) {
-            Text(
-                "Сохранение пока не подключено",
-                Modifier.padding(top = 8.dp),
-                style = FieldTextStyle.copy(fontSize = 14.sp, color = RecurraSlate),
-            )
-        }
+        ScreenFeedback(saving, (state.submission as? SubscriptionSubmission.Failed)?.error, waiting = true)
         Spacer(Modifier.height(15.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
                 "Отмена",
                 Modifier.clip(FieldShape)
-                    .clickable(role = Role.Button, onClick = onCancel)
+                    .clickable(role = Role.Button, onClick = cancel)
                     .heightIn(min = 48.dp)
                     .wrapContentHeight()
                     .padding(horizontal = 20.dp),
@@ -139,14 +116,9 @@ internal fun AddSubscriptionContent(
 @Composable
 fun AddSubscriptionScreenPreview() {
     RecurraTheme {
-        AddSubscriptionContent(
-            AddSubscriptionForm("YouTube Premium", "299", LocalDate.of(2026, 11, 4)),
-            {},
-            {},
-            {},
-            {},
-            {},
-            {},
+        CreateSubscriptionScreen(
+            CreateSubscriptionUiState(SubscriptionDraft("YouTube Premium", "299", LocalDate.of(2026, 11, 4))),
+            {}, {}, {}, {}, {}, {},
         )
     }
 }

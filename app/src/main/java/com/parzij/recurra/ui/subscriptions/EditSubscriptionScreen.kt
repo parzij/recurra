@@ -1,5 +1,6 @@
 package com.parzij.recurra.ui.subscriptions
 
+import androidx.compose.ui.res.dimensionResource
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -16,145 +17,151 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parzij.recurra.R
-import com.parzij.recurra.ui.home.SubscriptionStatus
-import com.parzij.recurra.ui.home.SubscriptionUi
+import com.parzij.recurra.domain.model.SubscriptionStatus
+import com.parzij.recurra.ui.components.ScreenFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.parzij.recurra.ui.theme.*
 import java.time.LocalDate
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditSubscriptionBottomSheet(
-    subscription: SubscriptionUi,
+internal fun EditSubscriptionBottomSheet(
+    state: EditSubscriptionUiState,
     onDismiss: () -> Unit,
-    onSave: (SubscriptionUi) -> Boolean,
-    onPause: (String) -> Unit,
-    onDelete: (String) -> Unit,
-    onResume: (String) -> Unit,
+    onResultHandled: (Long) -> Unit,
+    onServiceChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onDateChange: (LocalDate) -> Unit,
+    onPeriodSelected: (BillingPeriod) -> Unit,
+    onRetry: () -> Unit,
+    onSave: () -> Unit,
+    onPause: () -> Unit,
+    onDelete: () -> Unit,
+    onResume: () -> Unit,
+    isCurrentSession: () -> Boolean,
 ) {
-    key(subscription.id) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scope = rememberCoroutineScope()
-        val focus = LocalFocusManager.current
-        val close: () -> Unit = {
-            focus.clearFocus()
-            scope.launch {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val saving = state.submission == SubscriptionSubmission.Saving
+    val result = (state.submission as? SubscriptionSubmission.Confirmed)?.result
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val close = {
+        focus.clearFocus()
+        if (saving) {
+            confirmLeave = true
+            if (!sheetState.isVisible) scope.launch { sheetState.show() }
+        } else if (result == null) scope.launch {
+            try {
                 sheetState.hide()
-                onDismiss()
+            } finally {
+                if (scope.isActive) onDismiss()
             }
         }
-        var service by rememberSaveable { mutableStateOf(subscription.name) }
-        var amount by rememberSaveable {
-            mutableStateOf(subscription.price.replace("₽", "").filterNot(Char::isWhitespace))
+        Unit
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(result?.sequence, lifecycle) {
+        if (result != null) {
+            if (lifecycle.withResumed { isCurrentSession() }) {
+                sheetState.hide()
+                lifecycle.withResumed {
+                    if (isCurrentSession()) {
+                        onDismiss()
+                        onResultHandled(result.sequence)
+                    }
+                }
+            }
         }
-        var dateEpochDay by rememberSaveable {
-            mutableStateOf(subscription.billingDate?.toEpochDay())
-        }
-        var period by rememberSaveable { mutableStateOf(subscription.billingPeriod) }
-        var submitted by rememberSaveable { mutableStateOf(false) }
-        var saveRejected by rememberSaveable { mutableStateOf(false) }
-        val form =
-            AddSubscriptionForm(service, amount, dateEpochDay?.let(LocalDate::ofEpochDay), period)
+    }
+    if (confirmLeave) PendingWriteDialog(onDismiss = { confirmLeave = false }, onLeave = onDismiss)
 
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            sheetMaxWidth = Dp.Unspecified,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            containerColor = RecurraBackground,
-            dragHandle = null,
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetGesturesEnabled = !saving && result == null,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = RecurraBackground,
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = dimensionResource(R.dimen.screen_margin))
+                .padding(top = 25.dp, bottom = 25.dp)
         ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 30.dp)
-                    .padding(top = 25.dp, bottom = 25.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Редактировать подписку",
-                        Modifier.weight(1f),
-                        style =
-                            FieldTextStyle.copy(
-                                fontSize = 24.sp,
-                                lineHeight = 30.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Редактировать подписку",
+                    Modifier.weight(1f),
+                    style =
+                        FieldTextStyle.copy(
+                            fontSize = 24.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                )
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = close, modifier = Modifier.size(24.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_down),
+                        "Закрыть редактирование",
+                        Modifier.size(24.dp),
+                        tint = Color.Black,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = close, modifier = Modifier.size(24.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_arrow_down),
-                            "Закрыть редактирование",
-                            Modifier.size(24.dp),
-                            tint = Color.Black,
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            val draft = state.draft
+            val error = (state.submission as? SubscriptionSubmission.Failed)?.error ?: state.loadError
+            if (state.missing) {
+                Text(stringResource(R.string.error_subscription_missing), color = RecurraRed)
+            } else {
+                if (draft != null) {
+                    val enabled = state.submission.canSubmit() && !state.loading
+                    val validationErrors = draft.validationErrors()
+                    SubscriptionFormFields(
+                        draft.toForm(), onServiceChange, onAmountChange, onDateChange,
+                        onPeriodSelected, errors = state.fieldErrors + draft.visibleErrors(validationErrors),
+                    )
+                    Spacer(Modifier.height(30.dp))
+                    SubscriptionPrimaryButton(
+                        "Сохранить изменения",
+                        enabled = enabled && validationErrors.isEmpty(),
+                        onClick = {
+                            focus.clearFocus()
+                            onSave()
+                        },
+                    )
+                    Spacer(Modifier.height(15.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val paused = state.status == SubscriptionStatus.PAUSED
+                        SubscriptionManagementButton(
+                            text = if (paused) "Возобновить" else "Приостановить",
+                            icon = if (paused) R.drawable.ic_play_circle else R.drawable.ic_pause_circle,
+                            color = if (paused) RecurraTeal else RecurraSlate,
+                            modifier = Modifier.weight(1f),
+                            enabled = enabled,
+                            onClick = if (paused) onResume else onPause,
+                        )
+                        SubscriptionManagementButton(
+                            "Удалить", R.drawable.ic_trash, RecurraRed, Modifier.weight(1f),
+                            onClick = onDelete, enabled = enabled,
                         )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                SubscriptionFormFields(
-                    form = form,
-                    onServiceChange = { service = it },
-                    onAmountChange = { amount = it },
-                    onDateChange = { dateEpochDay = it.toEpochDay() },
-                    onPeriodSelected = { period = it },
-                    showErrors = submitted,
+                ScreenFeedback(
+                    state.loading || saving, error,
+                    onRetry = if (state.loadError != null) onRetry else null,
+                    waiting = saving,
                 )
-                Spacer(Modifier.height(30.dp))
-                SubscriptionPrimaryButton(
-                    "Сохранить изменения",
-                    onClick = {
-                        focus.clearFocus()
-                        submitted = true
-                        saveRejected = false
-                        if (form.isValid()) {
-                            val updated =
-                                subscription.copy(
-                                    name = service,
-                                    price = "$amount ₽",
-                                    billingDate = form.date,
-                                    billingPeriod = period,
-                                )
-                            if (onSave(updated)) close() else saveRejected = true
-                        }
-                    },
-                )
-                if (saveRejected) {
-                    Text(
-                        "Не удалось применить изменения",
-                        Modifier.padding(top = 8.dp),
-                        style = FieldTextStyle.copy(fontSize = 14.sp, color = RecurraRed),
-                    )
-                }
-                Spacer(Modifier.height(15.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val paused = subscription.status == SubscriptionStatus.PAUSED
-                    SubscriptionManagementButton(
-                        text = if (paused) "Возобновить" else "Приостановить",
-                        icon =
-                            if (paused) R.drawable.ic_play_circle else R.drawable.ic_pause_circle,
-                        color = if (paused) RecurraTeal else RecurraSlate,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (paused) onResume(subscription.id) else onPause(subscription.id)
-                            close()
-                        },
-                    )
-                    SubscriptionManagementButton(
-                        "Удалить",
-                        R.drawable.ic_trash,
-                        RecurraRed,
-                        Modifier.weight(1f),
-                        onClick = {
-                            onDelete(subscription.id)
-                            close()
-                        },
-                    )
-                }
             }
         }
     }
@@ -167,9 +174,11 @@ private fun SubscriptionManagementButton(
     color: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    enabled: Boolean,
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = 55.dp),
         shape = FieldShape,
         border = BorderStroke(2.dp, color),
@@ -192,19 +201,11 @@ private fun SubscriptionManagementButton(
 fun EditSubscriptionBottomSheetPreview() {
     RecurraTheme {
         EditSubscriptionBottomSheet(
-            subscription =
-                SubscriptionUi(
-                    "youtube",
-                    "YouTube Premium",
-                    "299 ₽",
-                    "Y",
-                    billingDate = LocalDate.of(2026, 11, 4),
-                ),
-            onDismiss = {},
-            onSave = { true },
-            onPause = {},
-            onDelete = {},
-            onResume = {},
+            EditSubscriptionUiState(
+                "youtube", SubscriptionDraft("YouTube Premium", "299", LocalDate.of(2026, 11, 4)),
+                SubscriptionStatus.ACTIVE, loading = false,
+            ),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { true },
         )
     }
 }

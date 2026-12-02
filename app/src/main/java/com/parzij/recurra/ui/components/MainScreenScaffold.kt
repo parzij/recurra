@@ -32,6 +32,7 @@ internal fun MainScreenScaffold(
         topBar = {
             if (showTopBar) {
                 RecurraTopBar(
+                    modifier = Modifier.screenContentWidth(),
                     screen =
                         when (destination) {
                             BottomBarDestination.HOME -> TopBarScreen.Home
@@ -39,7 +40,6 @@ internal fun MainScreenScaffold(
                             BottomBarDestination.PROFILE -> TopBarScreen.Profile
                         },
                     userName = userName,
-                    onProfileClick = onProfileClick,
                 )
             }
         },
@@ -49,13 +49,13 @@ internal fun MainScreenScaffold(
     ) { contentPadding ->
         Box(
             modifier =
-                Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding)
+                Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding).screenContentWidth()
         ) {
             content()
 
             RecurraAddFab(
                 onAddClick = onAddClick,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 15.dp, bottom = 40.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 15.dp, bottom = 24.dp),
             )
         }
     }

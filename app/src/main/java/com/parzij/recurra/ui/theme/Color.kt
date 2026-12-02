@@ -1,5 +1,7 @@
 package com.parzij.recurra.ui.theme
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 val RecurraNavy = Color(0xFF1C223A)
@@ -17,3 +19,14 @@ val RecurraWelcomeCard = Color(0xFFF5EEDF)
 val RecurraWelcomeWallet = Color(0xFF714577)
 val RecurraWelcomeMint = Color(0xFFD2DED3)
 val RecurraWelcomeRose = Color(0xFFF1D1D0)
+
+
+internal val RecurraDisabledButton = Color(0xFFD8D8DB)
+
+@Composable
+internal fun recurraPrimaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = RecurraPlum,
+    contentColor = Color.White,
+    disabledContainerColor = RecurraDisabledButton,
+    disabledContentColor = RecurraSlate,
+)

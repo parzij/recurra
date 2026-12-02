@@ -1,5 +1,6 @@
 package com.parzij.recurra.ui.home
 
+import androidx.compose.ui.res.dimensionResource
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -28,10 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,8 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.parzij.recurra.BuildConfig
 import com.parzij.recurra.R
+import com.parzij.recurra.ui.components.ScreenFeedback
+import com.parzij.recurra.ui.session.UiError
 import com.parzij.recurra.ui.components.BottomBarDestination
 import com.parzij.recurra.ui.components.MainScreenScaffold
 import com.parzij.recurra.ui.components.MoneyText
@@ -55,7 +53,6 @@ import com.parzij.recurra.ui.components.RecurraTopBar
 import com.parzij.recurra.ui.components.SubscriptionAvatar
 import com.parzij.recurra.ui.components.SubscriptionColor
 import com.parzij.recurra.ui.components.TopBarScreen
-import com.parzij.recurra.ui.subscriptions.EditSubscriptionBottomSheet
 import com.parzij.recurra.ui.theme.RecurraPlum
 import com.parzij.recurra.ui.theme.RecurraRed
 import com.parzij.recurra.ui.theme.RecurraSand
@@ -69,41 +66,21 @@ import com.parzij.recurra.ui.theme.RecurraWelcomeWallet
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    userName: String = "Вячеслав",
+    userName: String = "",
     onProfileClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onAddClick: () -> Unit = {},
-    subscriptions: List<SubscriptionUi> =
-        if (BuildConfig.DEBUG) DemoHomeSubscriptions else emptyList(),
-    statistics: HomeStatisticsUi = DemoHomeStatistics,
-    nextPayment: NextPaymentUi? = DemoNextPayment,
+    subscriptions: List<SubscriptionUi> = emptyList(),
+    statistics: HomeStatisticsUi? = null,
+    nextPayment: NextPaymentUi? = null,
     onSubscriptionLongClick: (String) -> Unit = {},
-    onPauseSubscription: (String) -> Unit = {},
-    onSaveSubscription: (SubscriptionUi) -> Unit = {},
-    onDeleteSubscription: (String) -> Unit = {},
-    onResumeSubscription: (String) -> Unit = {},
-    onSubscriptionsChange: ((List<SubscriptionUi>) -> Unit)? = null,
+    onSubscriptionClick: (String) -> Unit = {},
+    activeCount: Int? = null,
+    loading: Boolean = false,
+    error: UiError? = null,
+    onRetry: () -> Unit = {},
 ) {
-
-    val localSubscriptions =
-        if (onSubscriptionsChange == null) {
-            rememberSaveable(subscriptions, stateSaver = SubscriptionUiListSaver) {
-                mutableStateOf(subscriptions)
-            }
-        } else null
-    val displayedSubscriptions = localSubscriptions?.value ?: subscriptions
-    fun updateSubscriptions(updated: List<SubscriptionUi>) {
-        if (localSubscriptions != null) localSubscriptions.value = updated
-        else onSubscriptionsChange?.invoke(updated)
-    }
-    var selectedSubscriptionId by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeCount = displayedSubscriptions.count { it.status == SubscriptionStatus.ACTIVE }
-    val activeNextPayment = nextPayment?.takeIf { payment ->
-        displayedSubscriptions.any {
-            it.id == payment.subscriptionId && it.status == SubscriptionStatus.ACTIVE
-        }
-    }
     BoxWithConstraints(modifier) {
         val scrollHeader = maxHeight < 500.dp
         MainScreenScaffold(
@@ -126,35 +103,38 @@ fun HomeScreen(
                         RecurraTopBar(
                             TopBarScreen.Home,
                             userName = userName,
-                            onProfileClick = onProfileClick,
                         )
                     }
                 }
-                item(key = "statistics") {
-                    MonthlyExpensesCard(
-                        monthlyExpenses =
-                            if (activeCount == 0) stringResource(R.string.home_zero_expenses)
-                            else statistics.monthlyExpenses,
-                        subscriptionCount = activeCount.toString(),
-                        yearlyExpenses =
-                            if (activeCount == 0) stringResource(R.string.home_zero_expenses)
-                            else statistics.yearlyExpenses,
-                        modifier = Modifier.padding(horizontal = 21.dp),
-                    )
+                if (loading || error != null) {
+                    item(key = "feedback") { ScreenFeedback(loading, error, onRetry) }
                 }
-                if (displayedSubscriptions.isEmpty()) {
-                    item(key = "empty") {
-                        EmptySubscriptionsState(Modifier.padding(top = 40.dp))
+                if (!loading && (statistics != null || error == null)) {
+                    item(key = "statistics") {
+                        val zero = stringResource(R.string.home_zero_expenses)
+                        MonthlyExpensesCard(
+                            monthlyExpenses = statistics?.monthlyExpenses ?: zero,
+                            subscriptionCount = (activeCount ?: 0).toString(),
+                            yearlyExpenses = statistics?.yearlyExpenses ?: zero,
+                            modifier = Modifier.padding(horizontal = 21.dp),
+                        )
+                    }
+                }
+                if (subscriptions.isEmpty()) {
+                    if (!loading && error == null) {
+                        item(key = "empty") {
+                            EmptySubscriptionsState(Modifier.padding(top = 40.dp))
+                        }
                     }
                 } else {
-                    if (activeNextPayment != null) {
+                    if (nextPayment != null) {
                         item(key = "next-payment") {
                             PaymentSummaryCard(
                                 title = stringResource(R.string.home_next_payment),
-                                subtitle = activeNextPayment.description,
-                                amount = activeNextPayment.price,
-                                modifier =
-                                    Modifier.padding(horizontal = 21.dp).padding(top = 15.dp),
+                                subtitle = nextPayment.description,
+                                amount = nextPayment.price,
+                                minimumHeight = 72.dp,
+                                modifier = Modifier.padding(horizontal = 21.dp).padding(top = 13.dp),
                             )
                         }
                     }
@@ -163,7 +143,7 @@ fun HomeScreen(
                             text = stringResource(R.string.home_my_subscriptions),
                             modifier =
                                 Modifier.fillMaxWidth()
-                                    .padding(horizontal = 30.dp)
+                                    .padding(horizontal = dimensionResource(R.dimen.screen_margin))
                                     .padding(top = 15.dp, bottom = 20.dp),
                             style = MaterialTheme.typography.headlineSmall,
                             fontSize = 24.sp,
@@ -172,18 +152,14 @@ fun HomeScreen(
                         )
                     }
                     itemsIndexed(
-                        displayedSubscriptions,
+                        subscriptions,
                         key = { _, subscription -> "subscription:${subscription.id}" },
                     ) { index, subscription ->
                         SubscriptionListItem(
                             subscription = subscription,
                             color = SubscriptionColor.at(index),
-                            onSubscriptionLongClick = { id ->
-                                if (displayedSubscriptions.any { it.id == id }) {
-                                    selectedSubscriptionId = id
-                                    onSubscriptionLongClick(id)
-                                }
-                            },
+                            onSubscriptionLongClick = onSubscriptionLongClick,
+                            onSubscriptionClick = onSubscriptionClick,
                             modifier = Modifier.padding(horizontal = 21.dp),
                         )
                     }
@@ -192,44 +168,6 @@ fun HomeScreen(
         }
     }
 
-    displayedSubscriptions
-        .firstOrNull { it.id == selectedSubscriptionId }
-        ?.let { selected ->
-            EditSubscriptionBottomSheet(
-                subscription = selected,
-                onDismiss = { selectedSubscriptionId = null },
-                onSave = { updated ->
-                    onSaveSubscription(updated)
-                    updateSubscriptions(
-                        displayedSubscriptions.map {
-                            if (it.id == updated.id) updated else it
-                        }
-                    )
-                    true
-                },
-                onPause = { id ->
-                    onPauseSubscription(id)
-                    updateSubscriptions(
-                        displayedSubscriptions.map {
-                            if (it.id == id) it.copy(status = SubscriptionStatus.PAUSED) else it
-                        }
-                    )
-                },
-                onDelete = { id ->
-                    onDeleteSubscription(id)
-                    updateSubscriptions(displayedSubscriptions.filterNot { it.id == id })
-                    selectedSubscriptionId = null
-                },
-                onResume = { id ->
-                    onResumeSubscription(id)
-                    updateSubscriptions(
-                        displayedSubscriptions.map {
-                            if (it.id == id) it.copy(status = SubscriptionStatus.ACTIVE) else it
-                        }
-                    )
-                },
-            )
-        }
 }
 
 @Composable
@@ -244,24 +182,24 @@ private fun MonthlyExpensesCard(
             modifier
                 .fillMaxWidth()
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(22.dp))
-                .padding(15.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp),
+                .padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 64.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.heightIn(min = 60.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier =
-                    Modifier.size(64.dp)
+                    Modifier.size(60.dp)
                         .background(RecurraWelcomeWallet, RoundedCornerShape(15.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_empty_wallet),
                     contentDescription = null,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(42.dp),
                     tint = Color.Unspecified,
                 )
             }
@@ -326,14 +264,14 @@ private fun StatisticsItem(
     Row(
         modifier =
             modifier
-                .heightIn(min = 64.dp)
+                .heightIn(min = 60.dp)
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(36.dp).background(iconBackground, CircleShape),
+            modifier = Modifier.size(34.dp).background(iconBackground, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -417,6 +355,7 @@ fun SubscriptionListItem(
     color: SubscriptionColor,
     modifier: Modifier = Modifier,
     onSubscriptionLongClick: (String) -> Unit = {},
+    onSubscriptionClick: (String) -> Unit = {},
 ) {
     val paused = subscription.status == SubscriptionStatus.PAUSED
     val textColor = if (paused) RecurraSlate else colorResource(R.color.black)
@@ -426,7 +365,7 @@ fun SubscriptionListItem(
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
                 .combinedClickable(
-                    onClick = {},
+                    onClick = { onSubscriptionClick(subscription.id) },
                     onLongClick = { onSubscriptionLongClick(subscription.id) },
                 ),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -475,7 +414,15 @@ fun HomeScreenEmptyPreview() {
 @Preview(showSystemUi = true)
 @Composable
 fun HomeScreenPopulatedPreview() {
-    RecurraTheme { HomeScreen(userName = "Вячеслав", subscriptions = DemoHomeSubscriptions) }
+    RecurraTheme {
+        HomeScreen(
+            userName = "Вячеслав",
+            subscriptions = DemoHomeSubscriptions,
+            statistics = DemoHomeStatistics,
+            nextPayment = DemoNextPayment,
+            activeCount = 4,
+        )
+    }
 }
 
 @Preview(showSystemUi = true)
@@ -486,6 +433,7 @@ fun HomeScreenPausedPreview() {
             userName = "Вячеслав",
             subscriptions = DemoPausedHomeSubscriptions,
             statistics = DemoPausedHomeStatistics,
+            activeCount = 3,
             nextPayment = DemoPausedNextPayment,
         )
     }
