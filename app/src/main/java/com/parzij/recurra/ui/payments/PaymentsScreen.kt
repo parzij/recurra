@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +28,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +55,6 @@ data class PaymentUi(
     val date: LocalDate,
     val name: String,
     val price: String,
-    val subscriptionId: String = id,
 )
 
 internal data class PaymentDateText(val day: String, val month: String)
@@ -107,7 +105,6 @@ fun PaymentsScreen(
     onAddClick: () -> Unit = {},
     payments: List<PaymentUi> = emptyList(),
     monthlyTotal: String? = null,
-    onPaymentClick: (String) -> Unit = {},
     loading: Boolean = false,
     error: UiError? = null,
     onRetry: () -> Unit = {},
@@ -148,7 +145,7 @@ fun PaymentsScreen(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     items(payments, key = { it.id }) { payment ->
-                        PaymentListItem(payment = payment, onPaymentClick = onPaymentClick)
+                        PaymentListItem(payment = payment)
                     }
                 }
             }
@@ -201,7 +198,6 @@ private fun EmptyPaymentsState(modifier: Modifier = Modifier) {
 private fun PaymentListItem(
     payment: PaymentUi,
     modifier: Modifier = Modifier,
-    onPaymentClick: (String) -> Unit = {},
 ) {
     val dateText = formatPaymentDate(payment.date)
     Row(
@@ -210,7 +206,7 @@ private fun PaymentListItem(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(16.dp))
-                .clickable(role = Role.Button, onClick = { onPaymentClick(payment.subscriptionId) })
+                .semantics(mergeDescendants = true) {}
                 .heightIn(min = 68.dp)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

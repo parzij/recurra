@@ -35,7 +35,7 @@ internal fun Subscription.toUi(): SubscriptionUi = SubscriptionUi(
 )
 
 internal fun PlannedPayment.toUi(): PaymentUi =
-    PaymentUi("${date}/$subscriptionId", date, title, amount.asRubleText(), subscriptionId)
+    PaymentUi("${date}/$subscriptionId", date, title, amount.asRubleText())
 
 internal fun PlannedPayment.toNextPaymentUi(): NextPaymentUi {
     val (day, month) = formatPaymentDate(date)

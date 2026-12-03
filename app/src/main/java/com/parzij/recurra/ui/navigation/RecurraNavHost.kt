@@ -217,7 +217,6 @@ private fun ProtectedNavHost(
                 userName = state.userName,
                 payments = state.payments,
                 monthlyTotal = state.monthlyTotal,
-                onPaymentClick = openEditor,
                 onHomeClick = openHome,
                 onPaymentsClick = openPayments,
                 onProfileClick = openProfile,
