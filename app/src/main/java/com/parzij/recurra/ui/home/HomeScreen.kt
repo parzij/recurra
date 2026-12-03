@@ -25,10 +25,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +44,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,10 +60,9 @@ import com.parzij.recurra.ui.components.BottomBarDestination
 import com.parzij.recurra.ui.components.MainScreenScaffold
 import com.parzij.recurra.ui.components.MoneyText
 import com.parzij.recurra.ui.components.PaymentSummaryCard
-import com.parzij.recurra.ui.components.RecurraTopBar
 import com.parzij.recurra.ui.components.SubscriptionAvatar
 import com.parzij.recurra.ui.components.SubscriptionColor
-import com.parzij.recurra.ui.components.TopBarScreen
+import com.parzij.recurra.ui.theme.RecurraBackground
 import com.parzij.recurra.ui.theme.RecurraPlum
 import com.parzij.recurra.ui.theme.RecurraRed
 import com.parzij.recurra.ui.theme.RecurraSand
@@ -80,94 +90,157 @@ fun HomeScreen(
     loading: Boolean = false,
     error: UiError? = null,
     onRetry: () -> Unit = {},
+    sortOrder: SubscriptionSortOrder = SubscriptionSortOrder.OLDEST_FIRST,
+    onSortOrderChange: (SubscriptionSortOrder) -> Unit = {},
 ) {
-    BoxWithConstraints(modifier) {
-        val scrollHeader = maxHeight < 500.dp
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val compact = maxHeight < 560.dp
+        val screenMargin = dimensionResource(R.dimen.screen_margin)
         MainScreenScaffold(
             destination = BottomBarDestination.HOME,
             modifier = Modifier.fillMaxSize(),
-            showTopBar = !scrollHeader,
+            compactTopBar = compact,
             userName = userName,
             onProfileClick = onProfileClick,
             onHomeClick = onHomeClick,
             onPaymentsClick = onPaymentsClick,
             onAddClick = onAddClick,
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
+            Column(
+                modifier = Modifier.fillMaxSize().padding(top = if (compact) 6.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (scrollHeader) {
-                    item(key = "header") {
-                        RecurraTopBar(
-                            TopBarScreen.Home,
-                            userName = userName,
-                        )
-                    }
-                }
                 if (loading || error != null) {
-                    item(key = "feedback") { ScreenFeedback(loading, error, onRetry) }
+                    ScreenFeedback(loading, error, onRetry)
                 }
                 if (!loading && (statistics != null || error == null)) {
-                    item(key = "statistics") {
-                        val zero = stringResource(R.string.home_zero_expenses)
-                        MonthlyExpensesCard(
-                            monthlyExpenses = statistics?.monthlyExpenses ?: zero,
-                            subscriptionCount = (activeCount ?: 0).toString(),
-                            yearlyExpenses = statistics?.yearlyExpenses ?: zero,
-                            modifier = Modifier.padding(horizontal = 21.dp),
-                        )
-                    }
+                    val zero = stringResource(R.string.home_zero_expenses)
+                    MonthlyExpensesCard(
+                        monthlyExpenses = statistics?.monthlyExpenses ?: zero,
+                        subscriptionCount = (activeCount ?: 0).toString(),
+                        yearlyExpenses = statistics?.yearlyExpenses ?: zero,
+                        modifier = Modifier.padding(horizontal = screenMargin),
+                    )
                 }
                 if (subscriptions.isEmpty()) {
                     if (!loading && error == null) {
-                        item(key = "empty") {
-                            EmptySubscriptionsState(Modifier.padding(top = 40.dp))
-                        }
+                        EmptySubscriptionsState(
+                            Modifier.weight(1f, fill = false).padding(top = if (compact) 12.dp else 40.dp),
+                        )
                     }
                 } else {
                     if (nextPayment != null) {
-                        item(key = "next-payment") {
-                            PaymentSummaryCard(
-                                title = stringResource(R.string.home_next_payment),
-                                subtitle = nextPayment.description,
-                                amount = nextPayment.price,
-                                minimumHeight = 72.dp,
-                                modifier = Modifier.padding(horizontal = 21.dp).padding(top = 13.dp),
-                            )
+                        PaymentSummaryCard(
+                            title = stringResource(R.string.home_next_payment),
+                            subtitle = nextPayment.description,
+                            amount = nextPayment.price,
+                            minimumHeight = 72.dp,
+                            modifier = Modifier.padding(horizontal = screenMargin)
+                                .padding(top = if (compact) 8.dp else 13.dp),
+                        )
+                    }
+                    SubscriptionListHeader(
+                        sortOrder = sortOrder,
+                        onSortOrderChange = onSortOrderChange,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = screenMargin)
+                            .padding(top = if (compact) 2.dp else 7.dp, bottom = 3.dp),
+                    )
+                    key(sortOrder) {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(start = screenMargin, end = screenMargin, bottom = 120.dp),
+                        ) {
+                            itemsIndexed(
+                                subscriptions,
+                                key = { _, subscription -> subscription.id },
+                            ) { index, subscription ->
+                                SubscriptionListItem(
+                                    subscription = subscription,
+                                    color = SubscriptionColor.at(index),
+                                    onSubscriptionLongClick = onSubscriptionLongClick,
+                                    onSubscriptionClick = onSubscriptionClick,
+                                )
+                            }
                         }
-                    }
-                    item(key = "subscriptions-title") {
-                        Text(
-                            text = stringResource(R.string.home_my_subscriptions),
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .padding(horizontal = dimensionResource(R.dimen.screen_margin))
-                                    .padding(top = 15.dp, bottom = 20.dp),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorResource(R.color.black),
-                        )
-                    }
-                    itemsIndexed(
-                        subscriptions,
-                        key = { _, subscription -> "subscription:${subscription.id}" },
-                    ) { index, subscription ->
-                        SubscriptionListItem(
-                            subscription = subscription,
-                            color = SubscriptionColor.at(index),
-                            onSubscriptionLongClick = onSubscriptionLongClick,
-                            onSubscriptionClick = onSubscriptionClick,
-                            modifier = Modifier.padding(horizontal = 21.dp),
-                        )
                     }
                 }
             }
         }
     }
+}
 
+@Composable
+private fun SubscriptionListHeader(
+    sortOrder: SubscriptionSortOrder,
+    onSortOrderChange: (SubscriptionSortOrder) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val currentOrder = stringResource(sortOrder.labelResource())
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_my_subscriptions),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.headlineSmall,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colorResource(R.color.black),
+        )
+        Box {
+            IconButton(
+                onClick = { expanded = true },
+                modifier = Modifier.semantics { stateDescription = currentOrder },
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_subscription_sort),
+                    contentDescription = stringResource(R.string.home_subscription_sort),
+                    tint = RecurraPlum,
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                containerColor = RecurraBackground,
+            ) {
+                SubscriptionSortOrder.entries.forEach { order ->
+                    val isSelected = order == sortOrder
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(order.labelResource()),
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onSortOrderChange(order)
+                        },
+                        modifier = Modifier.semantics { selected = isSelected },
+                        trailingIcon = {
+                            if (isSelected) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_tick_circle),
+                                    contentDescription = null,
+                                    tint = RecurraPlum,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun SubscriptionSortOrder.labelResource(): Int = when (this) {
+    SubscriptionSortOrder.OLDEST_FIRST -> R.string.home_subscription_sort_oldest
+    SubscriptionSortOrder.NEWEST_FIRST -> R.string.home_subscription_sort_newest
+    SubscriptionSortOrder.NEXT_PAYMENT -> R.string.home_subscription_sort_next_payment
 }
 
 @Composable
@@ -300,8 +373,8 @@ private fun StatisticsItem(
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
                 color = RecurraSlate,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -317,7 +390,7 @@ private fun EmptySubscriptionsState(modifier: Modifier = Modifier) {
         Image(
             painter = painterResource(R.drawable.img_home_subscriptions),
             contentDescription = null,
-            modifier = Modifier.fillMaxWidth().height(190.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(190.dp),
             contentScale = ContentScale.Fit,
         )
         Spacer(Modifier.height(20.dp))
@@ -363,7 +436,7 @@ fun SubscriptionListItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 64.dp)
                 .combinedClickable(
                     onClick = { onSubscriptionClick(subscription.id) },
                     onLongClick = { onSubscriptionLongClick(subscription.id) },
@@ -379,8 +452,8 @@ fun SubscriptionListItem(
             subscription.name,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
-            fontSize = 16.sp,
-            lineHeight = 20.sp,
+            fontSize = 20.sp,
+            lineHeight = 25.sp,
             fontWeight = FontWeight.SemiBold,
             color = textColor,
         )
@@ -389,15 +462,15 @@ fun SubscriptionListItem(
                 text = subscription.price,
                 style = MaterialTheme.typography.titleLarge,
                 color = textColor,
-                maximumFontSize = 20,
+                maximumFontSize = 19,
                 lineHeight = 24,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 subscription.billingPeriod.homeLabel,
                 style = MaterialTheme.typography.bodyMedium,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
                 color = RecurraSlate,
             )

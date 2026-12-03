@@ -6,8 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,22 +16,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,8 +43,6 @@ import com.parzij.recurra.ui.components.BottomBarDestination
 import com.parzij.recurra.ui.components.MainScreenScaffold
 import com.parzij.recurra.ui.components.MoneyText
 import com.parzij.recurra.ui.components.PaymentSummaryCard
-import com.parzij.recurra.ui.components.RecurraTopBar
-import com.parzij.recurra.ui.components.TopBarScreen
 import com.parzij.recurra.ui.theme.RecurraCream
 import com.parzij.recurra.ui.theme.RecurraPlum
 import com.parzij.recurra.ui.theme.RecurraSand
@@ -129,79 +120,35 @@ fun PaymentsScreen(
         onHomeClick = onHomeClick,
         onPaymentsClick = onPaymentsClick,
         onAddClick = onAddClick,
-        showTopBar = false,
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val empty = payments.isEmpty() && !loading && error == null
-            val density = LocalDensity.current
-            var headerHeightPx by remember { mutableIntStateOf(0) }
-            var summaryHeightPx by remember { mutableIntStateOf(0) }
-            var emptyHeightPx by remember { mutableIntStateOf(0) }
-            val remainingHeight =
-                (maxHeight -
-                        with(density) {
-                            (headerHeightPx + summaryHeightPx).toDp()
-                        } -
-                        16.dp)
-                    .coerceAtLeast(0.dp)
-
-            val needsExtraScroll =
-                empty && remainingHeight < with(density) { emptyHeightPx.toDp() } + 176.dp
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding =
-                    PaddingValues(bottom = if (!empty || needsExtraScroll) 120.dp else 16.dp),
-            ) {
-                item(key = "header") {
-                    RecurraTopBar(
-                        screen = TopBarScreen.Calendar,
-                        modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
-                        userName = userName,
-                    )
-                }
-                if (loading || error != null) {
-                    item(key = "feedback") { ScreenFeedback(loading, error, onRetry) }
-                }
-                if (monthlyTotal != null || empty) item(key = "summary") {
-                    PaymentSummaryCard(
-                        title = stringResource(R.string.payments_current_month),
-                        subtitle =
-                            stringResource(
-                                subscriptionCountLabel(payments.size),
-                                payments.size,
-                            ),
-                        amount =
-                            if (empty) stringResource(R.string.home_zero_expenses)
-                            else monthlyTotal.orEmpty(),
-                        modifier =
-                            Modifier.onSizeChanged { summaryHeightPx = it.height }
-                                .padding(horizontal = 21.dp)
-                                .padding(top = 20.dp, bottom = 15.dp),
-                    )
-                }
-                if (empty) {
-                    item(key = "empty") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            EmptyPaymentsState(Modifier.onSizeChanged { emptyHeightPx = it.height })
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        payments,
-                        key = { _, payment -> "payment:${payment.id}" },
-                    ) { index, payment ->
-                        PaymentListItem(
-                            payment = payment,
-                            onPaymentClick = onPaymentClick,
-                            modifier =
-                                Modifier.padding(horizontal = 21.dp)
-                                    .padding(
-                                        bottom = if (index < payments.lastIndex) 5.dp else 0.dp
-                                    ),
-                        )
+        val screenMargin = dimensionResource(R.dimen.screen_margin)
+        val empty = payments.isEmpty() && !loading && error == null
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (loading || error != null) {
+                ScreenFeedback(loading, error, onRetry)
+            }
+            if (monthlyTotal != null || empty) {
+                PaymentSummaryCard(
+                    title = stringResource(R.string.payments_current_month),
+                    subtitle = stringResource(subscriptionCountLabel(payments.size), payments.size),
+                    amount = if (empty) stringResource(R.string.home_zero_expenses) else monthlyTotal.orEmpty(),
+                    modifier = Modifier.padding(horizontal = screenMargin)
+                        .padding(top = 20.dp, bottom = 15.dp),
+                )
+            }
+            if (empty) {
+                EmptyPaymentsState(Modifier.weight(1f, fill = false).padding(top = 20.dp))
+            } else if (payments.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = screenMargin, end = screenMargin, bottom = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    items(payments, key = { it.id }) { payment ->
+                        PaymentListItem(payment = payment, onPaymentClick = onPaymentClick)
                     }
                 }
             }
@@ -219,7 +166,7 @@ private fun EmptyPaymentsState(modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.img_calendar_wallet),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth().height(192.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(192.dp),
         )
         Text(
             text = stringResource(R.string.payments_empty_title),
@@ -264,7 +211,7 @@ private fun PaymentListItem(
                 .clip(RoundedCornerShape(16.dp))
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(16.dp))
                 .clickable(role = Role.Button, onClick = { onPaymentClick(payment.subscriptionId) })
-                .heightIn(min = 64.dp)
+                .heightIn(min = 68.dp)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +237,7 @@ private fun PaymentListItem(
             Text(
                 text = dateText.month,
                 style = MaterialTheme.typography.labelMedium,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = RecurraSlate,
@@ -300,8 +247,8 @@ private fun PaymentListItem(
             payment.name,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
-            fontSize = 18.sp,
-            lineHeight = 23.sp,
+            fontSize = 20.sp,
+            lineHeight = 25.sp,
             fontWeight = FontWeight.SemiBold,
             color = colorResource(R.color.black),
         )
@@ -309,8 +256,8 @@ private fun PaymentListItem(
             text = payment.price,
             style = MaterialTheme.typography.titleMedium,
             color = colorResource(R.color.black),
-            maximumFontSize = 20,
-            lineHeight = 22,
+            maximumFontSize = 19,
+            lineHeight = 24,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.widthIn(max = 105.dp),
         )

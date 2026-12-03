@@ -73,12 +73,12 @@ internal fun CreateSubscriptionScreen(
             "Добавьте подписку, чтобы учитывать расходы",
             style =
                 FieldTextStyle.copy(
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     lineHeight = 21.sp,
                     color = RecurraSlate,
                 ),
         )
-        Spacer(Modifier.height(50.dp))
+        Spacer(Modifier.height(24.dp))
         SubscriptionFormFields(
             draft.toForm(),
             onServiceChange,
@@ -87,7 +87,7 @@ internal fun CreateSubscriptionScreen(
             onPeriodSelected,
             errors = state.fieldErrors + draft.visibleErrors(validationErrors),
         )
-        Spacer(Modifier.height(50.dp))
+        Spacer(Modifier.height(24.dp))
         SubscriptionPrimaryButton(
             text = "Добавить подписку",
             enabled = state.submission.canSubmit() && validationErrors.isEmpty(),

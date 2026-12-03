@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -109,7 +110,7 @@ internal fun EditSubscriptionBottomSheet(
                         ),
                 )
                 Spacer(Modifier.width(8.dp))
-                IconButton(onClick = close, modifier = Modifier.size(24.dp)) {
+                IconButton(onClick = close, modifier = Modifier.size(48.dp)) {
                     Icon(
                         painterResource(R.drawable.ic_arrow_down),
                         "Закрыть редактирование",
@@ -131,7 +132,7 @@ internal fun EditSubscriptionBottomSheet(
                         draft.toForm(), onServiceChange, onAmountChange, onDateChange,
                         onPeriodSelected, errors = state.fieldErrors + draft.visibleErrors(validationErrors),
                     )
-                    Spacer(Modifier.height(30.dp))
+                    Spacer(Modifier.height(24.dp))
                     SubscriptionPrimaryButton(
                         "Сохранить изменения",
                         enabled = enabled && validationErrors.isEmpty(),
@@ -141,20 +142,28 @@ internal fun EditSubscriptionBottomSheet(
                         },
                     )
                     Spacer(Modifier.height(15.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val paused = state.status == SubscriptionStatus.PAUSED
-                        SubscriptionManagementButton(
-                            text = if (paused) "Возобновить" else "Приостановить",
-                            icon = if (paused) R.drawable.ic_play_circle else R.drawable.ic_pause_circle,
-                            color = if (paused) RecurraTeal else RecurraSlate,
-                            modifier = Modifier.weight(1f),
-                            enabled = enabled,
-                            onClick = if (paused) onResume else onPause,
-                        )
-                        SubscriptionManagementButton(
-                            "Удалить", R.drawable.ic_trash, RecurraRed, Modifier.weight(1f),
-                            onClick = onDelete, enabled = enabled,
-                        )
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val fontScale = LocalDensity.current.fontScale
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = if (maxWidth >= 300.dp * fontScale) 2 else 1,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val paused = state.status == SubscriptionStatus.PAUSED
+                            SubscriptionManagementButton(
+                                text = if (paused) "Возобновить" else "Приостановить",
+                                icon = if (paused) R.drawable.ic_play_circle else R.drawable.ic_pause_circle,
+                                color = if (paused) RecurraTeal else RecurraSlate,
+                                modifier = Modifier.weight(1f),
+                                enabled = enabled,
+                                onClick = if (paused) onResume else onPause,
+                            )
+                            SubscriptionManagementButton(
+                                "Удалить", R.drawable.ic_trash, RecurraRed, Modifier.weight(1f),
+                                onClick = onDelete, enabled = enabled,
+                            )
+                        }
                     }
                 }
                 ScreenFeedback(
@@ -179,7 +188,7 @@ private fun SubscriptionManagementButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 55.dp),
+        modifier = modifier.heightIn(min = 60.dp),
         shape = FieldShape,
         border = BorderStroke(2.dp, color),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
@@ -192,7 +201,7 @@ private fun SubscriptionManagementButton(
             tint = color,
         )
         Spacer(Modifier.width(6.dp))
-        Text(text, style = FieldTextStyle.copy(fontSize = 14.sp, lineHeight = 18.sp, color = color))
+        Text(text, style = FieldTextStyle.copy(fontSize = 15.sp, lineHeight = 20.sp, color = color))
     }
 }
 

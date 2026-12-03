@@ -62,6 +62,18 @@ internal fun NavigationBarAppearance(darkBackground: Boolean) {
     }
 }
 
+@Composable
+internal fun LightStatusBarIcons() {
+    val view = LocalView.current
+    val window = view.context.findActivity()?.window ?: return
+    DisposableEffect(window, view) {
+        val controller = WindowCompat.getInsetsController(window, view)
+        val previousLightAppearance = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = false
+        onDispose { controller.isAppearanceLightStatusBars = previousLightAppearance }
+    }
+}
+
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
         is Activity -> this

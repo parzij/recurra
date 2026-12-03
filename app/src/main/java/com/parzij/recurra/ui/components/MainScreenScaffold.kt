@@ -23,6 +23,7 @@ internal fun MainScreenScaffold(
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit = {},
     showTopBar: Boolean = true,
+    compactTopBar: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     Scaffold(
@@ -40,6 +41,7 @@ internal fun MainScreenScaffold(
                             BottomBarDestination.PROFILE -> TopBarScreen.Profile
                         },
                     userName = userName,
+                    compact = compactTopBar,
                 )
             }
         },

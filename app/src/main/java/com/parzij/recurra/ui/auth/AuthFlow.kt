@@ -45,14 +45,26 @@ internal fun AuthUiState.validationMessage(error: ValidationError): String? =
 @Composable
 internal fun SessionStatusScreen(auth: AuthViewModel) {
     val state by auth.uiState.collectAsStateWithLifecycle()
-    NavigationBarAppearance(false)
     val profile = state.session as? AuthSessionUi.NeedsProfile
+    val loadingProfile = state.session as? AuthSessionUi.LoadingProfile
+    var name by rememberSaveable(profile?.userId ?: loadingProfile?.userId) { mutableStateOf("") }
+
+    val starting = state.session is AuthSessionUi.Checking || loadingProfile != null
+    if (starting) {
+        StartupScreen(
+            phase = state.session,
+            error = state.error,
+            canRetry = state.operation == null,
+            onRetry = auth::retryStartup,
+            onSignOut = auth::signOut,
+        )
+        return
+    }
+
+    NavigationBarAppearance(false)
     val verification = state.session as? AuthSessionUi.VerifyEmail
-    val isLoading = (profile == null && verification == null && state.error == null) ||
-        state.operation == AuthOperation.VERIFY_EMAIL
+    val isLoading = state.operation == AuthOperation.VERIFY_EMAIL
     val focus = LocalFocusManager.current
-    val userId = profile?.userId ?: (state.session as? AuthSessionUi.LoadingProfile)?.userId
-    var name by rememberSaveable(userId) { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().background(RecurraBackground).safeDrawingPadding()
@@ -93,7 +105,7 @@ internal fun SessionStatusScreen(auth: AuthViewModel) {
         if (profile != null && !profile.nameRequired && state.error == null) {
             AuthButton(R.string.restore_profile_action, onClick = auth::retry)
         }
-        if (state.session is AuthSessionUi.LoadingProfile || profile != null || verification != null) {
+        if (profile != null || verification != null) {
             TextButton(onClick = auth::signOut, enabled = state.operation == null) {
                 Text(stringResource(R.string.profile_logout))
             }

@@ -13,6 +13,12 @@ data class SubscriptionUi(
     val billingDate: LocalDate? = null,
 )
 
+enum class SubscriptionSortOrder {
+    OLDEST_FIRST,
+    NEWEST_FIRST,
+    NEXT_PAYMENT,
+}
+
 enum class SubscriptionStatus {
     ACTIVE,
     PAUSED,

@@ -193,6 +193,8 @@ private fun ProtectedNavHost(
             HomeScreen(
                 userName = state.userName,
                 subscriptions = state.subscriptions,
+                sortOrder = state.sortOrder,
+                onSortOrderChange = model::setSortOrder,
                 statistics = state.statistics,
                 nextPayment = state.nextPayment,
                 activeCount = state.activeSubscriptionCount,

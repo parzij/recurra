@@ -11,13 +11,14 @@ class AuthUseCases(private val repository: AuthRepository) {
         confirmation: String,
         termsAccepted: Boolean,
     ): String {
-        AuthValidation.registration(name, email, password, confirmation, termsAccepted).valueOrThrow()
-        return repository.register(name.trim(), checkNotNull(AuthValidation.normalizedEmail(email)), password)
+        val validEmail = AuthValidation.validatedRegistrationEmail(name, email, password, confirmation, termsAccepted)
+            .valueOrThrow()
+        return repository.register(name.trim(), validEmail, password)
     }
 
     suspend fun signIn(email: String, password: String): String {
-        AuthValidation.login(email, password).valueOrThrow()
-        return repository.signIn(checkNotNull(AuthValidation.normalizedEmail(email)), password)
+        val validEmail = AuthValidation.validatedLoginEmail(email, password).valueOrThrow()
+        return repository.signIn(validEmail, password)
     }
 
     suspend fun completeRegistrationProfile(userId: String, name: String) =

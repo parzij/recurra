@@ -6,6 +6,7 @@ import com.parzij.recurra.domain.model.BillingPeriod
 import com.parzij.recurra.domain.model.Subscription
 import com.parzij.recurra.domain.model.SubscriptionDetails
 import com.parzij.recurra.domain.model.SubscriptionStatus
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -30,6 +31,7 @@ internal fun SubscriptionDto.toDomain(id: String): Subscription =
         billingPeriod = BillingPeriod.entries.firstOrNull { it.months.toLong() == periodMonths }
             ?: invalidField("periodMonths"),
         firstPaymentDate = parseCalendarDate(firstPaymentDate),
+        createdAt = createdAt?.let { Instant.ofEpochSecond(it.seconds, it.nanoseconds.toLong()) },
         status = SubscriptionStatus.entries.firstOrNull { it.name == status } ?: invalidField("status"),
     )
 

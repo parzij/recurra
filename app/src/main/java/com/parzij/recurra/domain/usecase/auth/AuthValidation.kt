@@ -6,6 +6,8 @@ import java.net.IDN
 import java.util.Locale
 
 object AuthValidation {
+    internal const val MIN_PASSWORD_LENGTH = 6
+
     private val localPart = Regex("[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+")
     private val domainLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
     private val delegatedTlds by lazy {
@@ -23,27 +25,48 @@ object AuthValidation {
         password: String,
         confirmation: String,
         termsAccepted: Boolean,
-    ): ValidationResult<Unit> {
+    ): ValidationResult<Unit> =
+        validatedRegistrationEmail(name, email, password, confirmation, termsAccepted).withoutValue()
+
+    internal fun validatedRegistrationEmail(
+        name: String,
+        email: String,
+        password: String,
+        confirmation: String,
+        termsAccepted: Boolean,
+    ): ValidationResult<String> {
+        val normalized = normalizedEmail(email)
         val errors = buildSet {
             if (profileName(name) is ValidationResult.Invalid) add(ValidationError.NAME_REQUIRED)
-            if (normalizedEmail(email) == null) add(ValidationError.INVALID_EMAIL)
-            if (password.length < 6) add(ValidationError.PASSWORD_TOO_SHORT)
+            if (normalized == null) add(ValidationError.INVALID_EMAIL)
+            if (password.length < MIN_PASSWORD_LENGTH) add(ValidationError.PASSWORD_TOO_SHORT)
             if (password != confirmation) add(ValidationError.PASSWORDS_DO_NOT_MATCH)
             if (!termsAccepted) add(ValidationError.TERMS_NOT_ACCEPTED)
         }
-        return if (errors.isEmpty()) ValidationResult.Valid(Unit) else ValidationResult.Invalid(errors)
+        return if (normalized != null && errors.isEmpty()) ValidationResult.Valid(normalized)
+        else ValidationResult.Invalid(errors)
     }
 
     fun profileName(name: String): ValidationResult<String> =
         if (name.isBlank()) ValidationResult.Invalid(setOf(ValidationError.NAME_REQUIRED))
         else ValidationResult.Valid(name.trim())
 
-    fun login(email: String, password: String): ValidationResult<Unit> {
+    fun login(email: String, password: String): ValidationResult<Unit> =
+        validatedLoginEmail(email, password).withoutValue()
+
+    internal fun validatedLoginEmail(email: String, password: String): ValidationResult<String> {
+        val normalized = normalizedEmail(email)
         val errors = buildSet {
-            if (normalizedEmail(email) == null) add(ValidationError.INVALID_EMAIL)
+            if (normalized == null) add(ValidationError.INVALID_EMAIL)
             if (password.isEmpty()) add(ValidationError.PASSWORD_REQUIRED)
         }
-        return if (errors.isEmpty()) ValidationResult.Valid(Unit) else ValidationResult.Invalid(errors)
+        return if (normalized != null && errors.isEmpty()) ValidationResult.Valid(normalized)
+        else ValidationResult.Invalid(errors)
+    }
+
+    private fun ValidationResult<String>.withoutValue(): ValidationResult<Unit> = when (this) {
+        is ValidationResult.Valid -> ValidationResult.Valid(Unit)
+        is ValidationResult.Invalid -> this
     }
 
     internal fun normalizedEmail(email: String): String? {

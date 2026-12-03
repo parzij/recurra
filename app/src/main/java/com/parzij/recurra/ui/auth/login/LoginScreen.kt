@@ -10,11 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import com.parzij.recurra.domain.model.ValidationError
-import com.parzij.recurra.domain.model.ValidationResult
-import com.parzij.recurra.domain.usecase.auth.AuthValidation
 import com.parzij.recurra.ui.components.ScreenFeedback
-import androidx.compose.ui.res.stringResource
-import com.parzij.recurra.ui.components.messageResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -36,16 +32,17 @@ fun LoginScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val submitting = state.operation != null
-    val validation = AuthValidation.login(email, password)
-    val canSubmit = !submitting && validation is ValidationResult.Valid
-    val errors = (validation as? ValidationResult.Invalid)?.errors.orEmpty()
-    val invalidEmail = email.isNotBlank() && ValidationError.INVALID_EMAIL in errors
+    var showSubmittedEmailError by rememberSaveable { mutableStateOf(false) }
+    val canSubmit = !submitting && email.isNotBlank() && password.isNotEmpty()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
-        focus.clearFocus()
-        keyboard?.hide()
-        if (canSubmit) onLoginClick(email, password)
+        if (canSubmit) {
+            focus.clearFocus()
+            keyboard?.hide()
+            showSubmittedEmailError = true
+            onLoginClick(email, password)
+        }
     }
     AuthLayout(
         title = R.string.auth_login_title,
@@ -60,12 +57,14 @@ fun LoginScreen(
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             AuthTextField(
                 email,
-                { email = it },
+                {
+                    email = it
+                    showSubmittedEmailError = false
+                },
                 R.string.auth_email,
                 R.drawable.ic_sms,
                 singleLine = false,
-                error = if (invalidEmail) stringResource(ValidationError.INVALID_EMAIL.messageResource())
-                    else state.validationMessage(ValidationError.INVALID_EMAIL),
+                error = if (showSubmittedEmailError) state.validationMessage(ValidationError.INVALID_EMAIL) else null,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions =

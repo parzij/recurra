@@ -1,5 +1,6 @@
 package com.parzij.recurra.domain.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 data class Subscription(
@@ -9,6 +10,7 @@ data class Subscription(
     val billingPeriod: BillingPeriod,
     val firstPaymentDate: LocalDate,
     val status: SubscriptionStatus,
+    val createdAt: Instant? = null,
 )
 
 enum class BillingPeriod(val months: Int) {

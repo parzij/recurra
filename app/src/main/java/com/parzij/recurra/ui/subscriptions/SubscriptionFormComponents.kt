@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -79,8 +80,8 @@ internal val FieldTextStyle =
     TextStyle(
         fontFamily = OnestFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
         color = Color.Black,
     )
 
@@ -124,7 +125,7 @@ internal fun SubscriptionFormFields(
         FormField("Дата списания", dateError) {
             Row(
                 Modifier.fillMaxWidth()
-                    .heightIn(min = 55.dp)
+                    .heightIn(min = 60.dp)
                     .border(2.dp, RecurraSand, FieldShape)
                     .clip(FieldShape)
                     .clickable(role = Role.Button) {
@@ -132,7 +133,7 @@ internal fun SubscriptionFormFields(
                         showDatePicker = true
                     }
                     .semantics { contentDescription = "Дата списания" }
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -248,7 +249,7 @@ internal fun SubscriptionPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 55.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
         shape = FieldShape,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
         colors = recurraPrimaryButtonColors(),
@@ -271,7 +272,7 @@ internal fun SubscriptionPrimaryButton(
 private fun FormField(label: String, error: String? = null, content: @Composable () -> Unit) {
     Text(
         label,
-        style = FieldTextStyle.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        style = FieldTextStyle.copy(fontSize = 16.sp, lineHeight = 21.sp),
         color = RecurraSlate,
     )
     Spacer(Modifier.height(8.dp))
@@ -322,12 +323,12 @@ private fun SubscriptionTextField(
         keyboardActions = keyboardActions,
         modifier =
             Modifier.fillMaxWidth()
-                .heightIn(min = 55.dp)
+                .heightIn(min = 60.dp)
                 .border(2.dp, RecurraSand, FieldShape)
                 .semantics { contentDescription = label },
         decorationBox = { inner ->
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -355,37 +356,43 @@ fun BillingPeriodSelector(
     onPeriodSelected: (BillingPeriod) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 55.dp)
             .border(2.dp, RecurraSand, FieldShape)
             .clip(FieldShape)
             .selectableGroup()
-            .padding(horizontal = 4.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(5.dp),
     ) {
-        BillingPeriod.entries.forEach { period ->
-            val selected = period == selectedPeriod
-            Box(
-                Modifier.weight(1f)
-                    .heightIn(min = 45.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) RecurraPlum else Color.Transparent)
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { onPeriodSelected(period) },
-                    )
-                    .padding(horizontal = 2.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    period.label,
-                    style = FieldTextStyle.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                    color = if (selected) Color.White else RecurraSlate,
-                    textAlign = TextAlign.Center,
-                )
+        val fontScale = LocalDensity.current.fontScale
+        val columns = if (maxWidth >= 310.dp * fontScale) 4 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            BillingPeriod.entries.chunked(columns).forEach { periods ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    periods.forEach { period ->
+                        val selected = period == selectedPeriod
+                        Box(
+                            Modifier.weight(1f)
+                                .heightIn(min = 50.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) RecurraPlum else Color.Transparent)
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.Tab,
+                                    onClick = { onPeriodSelected(period) },
+                                )
+                                .padding(horizontal = 2.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                period.label,
+                                style = FieldTextStyle.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                                color = if (selected) Color.White else RecurraSlate,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
