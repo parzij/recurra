@@ -32,14 +32,14 @@ enum class SubscriptionColor(val color: Color) {
 @Composable
 internal fun SubscriptionAvatar(initial: String, color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.size(36.dp).background(color, CircleShape),
+        modifier = modifier.size(40.dp).background(color, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             initial,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
+            fontSize = 18.sp,
             color = Color.White,
         )
     }

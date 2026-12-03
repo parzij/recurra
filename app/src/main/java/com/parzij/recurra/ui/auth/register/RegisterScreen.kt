@@ -10,9 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import com.parzij.recurra.domain.model.ValidationError
-import com.parzij.recurra.domain.model.ValidationResult
 import com.parzij.recurra.domain.usecase.auth.AuthValidation
+import com.parzij.recurra.domain.model.ValidationError
 import com.parzij.recurra.ui.components.ScreenFeedback
 import com.parzij.recurra.ui.theme.RecurraRed
 import androidx.compose.ui.res.stringResource
@@ -51,10 +50,9 @@ fun RegisterScreen(
     var confirmation by remember { mutableStateOf("") }
     var termsAccepted by rememberSaveable { mutableStateOf(false) }
     val submitting = state.operation != null
-    val validation = AuthValidation.registration(name, email, password, confirmation, termsAccepted)
-    val canSubmit = !submitting && validation is ValidationResult.Valid
-    val errors = (validation as? ValidationResult.Invalid)?.errors.orEmpty()
-    val invalidEmail = email.isNotBlank() && ValidationError.INVALID_EMAIL in errors
+    var showSubmittedEmailError by rememberSaveable { mutableStateOf(false) }
+    val canSubmit = !submitting && name.isNotBlank() && email.isNotBlank() &&
+        password.length >= AuthValidation.MIN_PASSWORD_LENGTH && password == confirmation && termsAccepted
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val next =
@@ -93,12 +91,14 @@ fun RegisterScreen(
             )
             AuthTextField(
                 email,
-                { email = it },
+                {
+                    email = it
+                    showSubmittedEmailError = false
+                },
                 R.string.auth_email,
                 R.drawable.ic_sms,
                 singleLine = false,
-                error = if (invalidEmail) stringResource(ValidationError.INVALID_EMAIL.messageResource())
-                    else state.validationMessage(ValidationError.INVALID_EMAIL),
+                error = if (showSubmittedEmailError) state.validationMessage(ValidationError.INVALID_EMAIL) else null,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = next,
@@ -107,8 +107,7 @@ fun RegisterScreen(
                 password,
                 { password = it },
                 R.string.auth_password,
-                error = if (password.isNotEmpty() && ValidationError.PASSWORD_TOO_SHORT in
-                    errors
+                error = if (password.isNotEmpty() && password.length < AuthValidation.MIN_PASSWORD_LENGTH
                 ) stringResource(ValidationError.PASSWORD_TOO_SHORT.messageResource())
                 else state.validationMessage(ValidationError.PASSWORD_TOO_SHORT),
                 imeAction = ImeAction.Next,
@@ -118,8 +117,7 @@ fun RegisterScreen(
                 confirmation,
                 { confirmation = it },
                 R.string.auth_password_confirmation,
-                error = if (confirmation.isNotEmpty() && ValidationError.PASSWORDS_DO_NOT_MATCH in
-                    errors
+                error = if (confirmation.isNotEmpty() && password != confirmation
                 ) stringResource(ValidationError.PASSWORDS_DO_NOT_MATCH.messageResource())
                 else state.validationMessage(ValidationError.PASSWORDS_DO_NOT_MATCH),
                 keyboardActions = done,
@@ -137,6 +135,7 @@ fun RegisterScreen(
             onClick = {
                 focus.clearFocus()
                 keyboard?.hide()
+                showSubmittedEmailError = true
                 onRegisterClick(name, email, password, confirmation, termsAccepted)
             },
         )

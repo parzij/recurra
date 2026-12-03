@@ -91,6 +91,20 @@ class AuthViewModel(
         }
     }
 
+    fun retryStartup() {
+        val current = state.value
+        if (current.operation != null) return
+        when (val session = current.session) {
+            AuthSessionUi.Checking -> {
+                authObserver?.cancel()
+                state.value = AuthUiState()
+                observeAuth()
+            }
+            is AuthSessionUi.LoadingProfile -> loadProfile(session.userId)
+            else -> Unit
+        }
+    }
+
     fun retry() {
         if (state.value.operation != null) return
         if (authObserver?.isActive != true) {

@@ -91,16 +91,16 @@ internal fun PaymentSummaryCard(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = RecurraCream,
             )
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = RecurraCream,
             )
