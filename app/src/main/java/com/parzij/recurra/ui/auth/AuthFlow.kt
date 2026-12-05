@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -47,7 +48,9 @@ internal fun SessionStatusScreen(auth: AuthViewModel) {
     val state by auth.uiState.collectAsStateWithLifecycle()
     val profile = state.session as? AuthSessionUi.NeedsProfile
     val loadingProfile = state.session as? AuthSessionUi.LoadingProfile
-    var name by rememberSaveable(profile?.userId ?: loadingProfile?.userId) { mutableStateOf("") }
+    val name = rememberSaveable(profile?.userId ?: loadingProfile?.userId, saver = TextFieldState.Saver) {
+        TextFieldState()
+    }
 
     val starting = state.session is AuthSessionUi.Checking || loadingProfile != null
     if (starting) {
@@ -92,12 +95,12 @@ internal fun SessionStatusScreen(auth: AuthViewModel) {
             Text(stringResource(R.string.restore_profile_subtitle))
             if (profile.nameRequired) {
                 AuthTextField(
-                    name, { name = it }, R.string.auth_name, R.drawable.ic_user_outline_dark,
+                    name, R.string.auth_name, R.drawable.ic_user_outline_dark,
                     error = state.validationMessage(ValidationError.NAME_REQUIRED),
                 )
-                AuthButton(R.string.restore_profile_action, enabled = name.isNotBlank() && state.operation == null, onClick = {
+                AuthButton(R.string.restore_profile_action, enabled = name.text.isNotBlank() && state.operation == null, onClick = {
                     focus.clearFocus()
-                    auth.restoreProfile(name)
+                    auth.restoreProfile(name.text.toString())
                 })
             }
         }

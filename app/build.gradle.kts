@@ -8,7 +8,9 @@ android {
     namespace = "com.parzij.recurra"
 
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -22,6 +24,8 @@ android {
     }
 
     bundle {
+        // Keep all language resources in the base APK generated from the bundle.
+        @Suppress("UnstableApiUsage")
         language { enableSplit = false }
     }
 
@@ -41,18 +45,38 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // These AndroidX libraries are already stripped in their published AARs.
+            keepDebugSymbols += setOf("**/libandroidx.graphics.path.so", "**/libdatastore_shared_counter.so")
+        }
     }
 }
 
+val composePlatform = configurations.create("composePlatform") {
+    isCanBeConsumed = false
+    isCanBeResolved = false
+}
+
+configurations.named("implementation") { extendsFrom(composePlatform) }
+configurations.named("androidTestImplementation") { extendsFrom(composePlatform) }
+
 dependencies {
+    constraints {
+        androidTestImplementation(libs.androidx.espresso.core) {
+            because("Compose UI tests use Espresso through AndroidX Test")
+        }
+    }
+
     // Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
 
     // Jetpack Compose
-    implementation(platform(libs.androidx.compose.bom))
+    add(composePlatform.name, platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.foundation)
@@ -64,7 +88,6 @@ dependencies {
     // AndroidX
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -78,10 +101,9 @@ dependencies {
     // Tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.work.testing)
 
     // Debug

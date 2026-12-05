@@ -48,7 +48,10 @@ internal fun EditSubscriptionBottomSheet(
     onResume: () -> Unit,
     isCurrentSession: () -> Boolean,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val saving = state.submission == SubscriptionSubmission.Saving
@@ -130,7 +133,9 @@ internal fun EditSubscriptionBottomSheet(
                     val validationErrors = draft.validationErrors()
                     SubscriptionFormFields(
                         draft.toForm(), onServiceChange, onAmountChange, onDateChange,
-                        onPeriodSelected, errors = state.fieldErrors + draft.visibleErrors(validationErrors),
+                        onPeriodSelected,
+                        errors = state.fieldErrors + draft.visibleErrors(validationErrors),
+                        readOnly = !enabled,
                     )
                     Spacer(Modifier.height(24.dp))
                     SubscriptionPrimaryButton(

@@ -48,8 +48,9 @@ import com.parzij.recurra.ui.theme.RecurraPlum
 import com.parzij.recurra.ui.theme.RecurraTheme
 import com.parzij.recurra.ui.theme.RecurraWelcomeMint
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
-private const val SlowStartupMillis = 8_000L
+private val SlowStartupTimeout = 8.seconds
 
 @Composable
 internal fun StartupScreen(
@@ -64,7 +65,7 @@ internal fun StartupScreen(
     var attempt by remember { mutableIntStateOf(0) }
     var isSlow by remember(attempt) { mutableStateOf(false) }
     LaunchedEffect(attempt) {
-        delay(SlowStartupMillis)
+        delay(SlowStartupTimeout)
         isSlow = true
     }
 

@@ -4,18 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import com.parzij.recurra.domain.usecase.auth.AuthValidation
 import com.parzij.recurra.domain.model.ValidationError
 import com.parzij.recurra.ui.components.ScreenFeedback
 import com.parzij.recurra.ui.theme.RecurraRed
-import androidx.compose.ui.res.stringResource
-import com.parzij.recurra.ui.components.messageResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -44,26 +43,24 @@ fun RegisterScreen(
         },
     state: AuthUiState = AuthUiState(),
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmation by remember { mutableStateOf("") }
+    val name = rememberTextFieldState()
+    val email = rememberTextFieldState()
+    val password = remember { TextFieldState() }
+    val confirmation = remember { TextFieldState() }
     var termsAccepted by rememberSaveable { mutableStateOf(false) }
     val submitting = state.operation != null
-    var showSubmittedEmailError by rememberSaveable { mutableStateOf(false) }
-    val canSubmit = !submitting && name.isNotBlank() && email.isNotBlank() &&
-        password.length >= AuthValidation.MIN_PASSWORD_LENGTH && password == confirmation && termsAccepted
+    var showSubmittedEmailError by rememberSaveable(email.text.toString()) { mutableStateOf(false) }
+    var showSubmittedPasswordError by remember(password.text) { mutableStateOf(false) }
+    var showSubmittedConfirmationError by remember(password.text, confirmation.text) { mutableStateOf(false) }
+    val canSubmit = !submitting && name.text.isNotBlank() && email.text.isNotBlank() &&
+        password.text.isNotEmpty() && confirmation.text.isNotEmpty() && termsAccepted
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val next =
-        KeyboardActions(onNext = { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) })
-    val done =
-        KeyboardActions(
-            onDone = {
-                focus.clearFocus()
-                keyboard?.hide()
-            }
-        )
+    val next = KeyboardActionHandler { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+    val done = KeyboardActionHandler {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
 
     AuthLayout(
         title = R.string.auth_register_title,
@@ -78,7 +75,6 @@ fun RegisterScreen(
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             AuthTextField(
                 name,
-                { name = it },
                 R.string.auth_name,
                 R.drawable.ic_user_outline_dark,
                 error = state.validationMessage(ValidationError.NAME_REQUIRED),
@@ -87,40 +83,34 @@ fun RegisterScreen(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Next,
                     ),
-                keyboardActions = next,
+                onKeyboardAction = next,
             )
             AuthTextField(
                 email,
-                {
-                    email = it
-                    showSubmittedEmailError = false
-                },
                 R.string.auth_email,
                 R.drawable.ic_sms,
                 singleLine = false,
                 error = if (showSubmittedEmailError) state.validationMessage(ValidationError.INVALID_EMAIL) else null,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                keyboardActions = next,
+                onKeyboardAction = next,
             )
             AuthPasswordField(
                 password,
-                { password = it },
                 R.string.auth_password,
-                error = if (password.isNotEmpty() && password.length < AuthValidation.MIN_PASSWORD_LENGTH
-                ) stringResource(ValidationError.PASSWORD_TOO_SHORT.messageResource())
-                else state.validationMessage(ValidationError.PASSWORD_TOO_SHORT),
+                error = if (showSubmittedPasswordError) {
+                    state.validationMessage(ValidationError.PASSWORD_TOO_SHORT)
+                } else null,
                 imeAction = ImeAction.Next,
-                keyboardActions = next,
+                onKeyboardAction = next,
             )
             AuthPasswordField(
                 confirmation,
-                { confirmation = it },
                 R.string.auth_password_confirmation,
-                error = if (confirmation.isNotEmpty() && password != confirmation
-                ) stringResource(ValidationError.PASSWORDS_DO_NOT_MATCH.messageResource())
-                else state.validationMessage(ValidationError.PASSWORDS_DO_NOT_MATCH),
-                keyboardActions = done,
+                error = if (showSubmittedConfirmationError) {
+                    state.validationMessage(ValidationError.PASSWORDS_DO_NOT_MATCH)
+                } else null,
+                onKeyboardAction = done,
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -136,7 +126,12 @@ fun RegisterScreen(
                 focus.clearFocus()
                 keyboard?.hide()
                 showSubmittedEmailError = true
-                onRegisterClick(name, email, password, confirmation, termsAccepted)
+                showSubmittedPasswordError = true
+                showSubmittedConfirmationError = true
+                onRegisterClick(
+                    name.text.toString(), email.text.toString(), password.text.toString(),
+                    confirmation.text.toString(), termsAccepted,
+                )
             },
         )
         ScreenFeedback(submitting, state.error)

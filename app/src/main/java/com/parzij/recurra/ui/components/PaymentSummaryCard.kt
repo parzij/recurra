@@ -63,6 +63,7 @@ internal fun PaymentSummaryCard(
     amount: String,
     modifier: Modifier = Modifier,
     minimumHeight: Dp = 80.dp,
+    verticalPadding: Dp = 12.dp,
 ) {
     Row(
         modifier =
@@ -70,7 +71,7 @@ internal fun PaymentSummaryCard(
                 .fillMaxWidth()
                 .background(RecurraTeal, RoundedCornerShape(20.dp))
                 .heightIn(min = minimumHeight)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

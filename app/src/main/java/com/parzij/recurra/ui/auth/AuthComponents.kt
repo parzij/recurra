@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -31,8 +34,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -124,80 +125,75 @@ internal fun AuthHeader(onBackClick: () -> Unit, modifier: Modifier = Modifier) 
 
 @Composable
 internal fun AuthTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     @StringRes placeholder: Int,
     @DrawableRes leadingIcon: Int,
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    trailingIcon: (@Composable () -> Unit)? = null,
+    onKeyboardAction: KeyboardActionHandler? = null,
     error: String? = null,
     singleLine: Boolean = true,
 ) {
     val fieldLabel = stringResource(placeholder)
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = fieldLabel },
-        placeholder = { Text(stringResource(placeholder)) },
-        leadingIcon = {
-            Icon(
-                painterResource(leadingIcon),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        trailingIcon = trailingIcon,
+        placeholder = { Text(fieldLabel) },
+        leadingIcon = { AuthFieldIcon(leadingIcon) },
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
-        singleLine = singleLine,
+        lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
         shape = RoundedCornerShape(16.dp),
         keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        visualTransformation = visualTransformation,
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = RecurraWelcomeCard,
-                unfocusedContainerColor = RecurraWelcomeCard,
-                focusedBorderColor = RecurraPlum,
-                unfocusedBorderColor = RecurraSand,
-                focusedTextColor = RecurraNavy,
-                unfocusedTextColor = RecurraNavy,
-                focusedLeadingIconColor = RecurraNavy,
-                unfocusedLeadingIconColor = RecurraNavy,
-                focusedPlaceholderColor = RecurraSlate,
-                unfocusedPlaceholderColor = RecurraSlate,
-                cursorColor = RecurraPlum,
-            ),
+        onKeyboardAction = onKeyboardAction,
+        colors = authFieldColors(),
     )
 }
 
 @Composable
+private fun AuthFieldIcon(@DrawableRes icon: Int) {
+    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+}
+
+@Composable
+private fun authFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = RecurraWelcomeCard,
+    unfocusedContainerColor = RecurraWelcomeCard,
+    focusedBorderColor = RecurraPlum,
+    unfocusedBorderColor = RecurraSand,
+    focusedTextColor = RecurraNavy,
+    unfocusedTextColor = RecurraNavy,
+    focusedLeadingIconColor = RecurraNavy,
+    unfocusedLeadingIconColor = RecurraNavy,
+    focusedPlaceholderColor = RecurraSlate,
+    unfocusedPlaceholderColor = RecurraSlate,
+    cursorColor = RecurraPlum,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun AuthPasswordField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     @StringRes placeholder: Int,
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
     error: String? = null,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     val fieldName = stringResource(placeholder)
-    AuthTextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = placeholder,
-        leadingIcon = R.drawable.ic_lock_keyhole,
-        modifier = modifier,
-        keyboardOptions =
-            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
-        keyboardActions = keyboardActions,
-        visualTransformation =
-            if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        error = error,
+    OutlinedSecureTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = fieldName },
+        placeholder = { Text(fieldName) },
+        leadingIcon = { AuthFieldIcon(R.drawable.ic_lock_keyhole) },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        shape = RoundedCornerShape(16.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+        onKeyboardAction = onKeyboardAction,
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        colors = authFieldColors(),
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(

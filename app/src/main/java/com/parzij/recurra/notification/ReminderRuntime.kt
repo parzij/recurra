@@ -83,7 +83,7 @@ class ReminderRuntime internal constructor(
         try {
             action()
         } catch (_: IOException) {
-            Unit
+            // Scheduling can continue when the reminder state is unavailable.
         }
     }
 }

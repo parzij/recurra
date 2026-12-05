@@ -6,7 +6,7 @@ import java.net.IDN
 import java.util.Locale
 
 object AuthValidation {
-    internal const val MIN_PASSWORD_LENGTH = 6
+    internal const val MIN_PASSWORD_LENGTH = 8
 
     private val localPart = Regex("[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+")
     private val domainLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -59,6 +59,7 @@ object AuthValidation {
         val errors = buildSet {
             if (normalized == null) add(ValidationError.INVALID_EMAIL)
             if (password.isEmpty()) add(ValidationError.PASSWORD_REQUIRED)
+            else if (password.length < MIN_PASSWORD_LENGTH) add(ValidationError.PASSWORD_TOO_SHORT)
         }
         return if (normalized != null && errors.isEmpty()) ValidationResult.Valid(normalized)
         else ValidationResult.Invalid(errors)

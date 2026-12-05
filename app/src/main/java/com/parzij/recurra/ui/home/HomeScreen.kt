@@ -95,6 +95,7 @@ fun HomeScreen(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxHeight < 560.dp
+        val compactSummary = maxWidth < 480.dp && maxHeight >= 720.dp && maxHeight >= maxWidth * 1.85f
         val screenMargin = dimensionResource(R.dimen.screen_margin)
         MainScreenScaffold(
             destination = BottomBarDestination.HOME,
@@ -119,6 +120,7 @@ fun HomeScreen(
                         monthlyExpenses = statistics?.monthlyExpenses ?: zero,
                         subscriptionCount = (activeCount ?: 0).toString(),
                         yearlyExpenses = statistics?.yearlyExpenses ?: zero,
+                        compact = compactSummary,
                         modifier = Modifier.padding(horizontal = screenMargin),
                     )
                 }
@@ -134,9 +136,14 @@ fun HomeScreen(
                             title = stringResource(R.string.home_next_payment),
                             subtitle = nextPayment.description,
                             amount = nextPayment.price,
-                            minimumHeight = 72.dp,
+                            minimumHeight = if (compactSummary) 64.dp else 72.dp,
+                            verticalPadding = if (compactSummary) 9.dp else 12.dp,
                             modifier = Modifier.padding(horizontal = screenMargin)
-                                .padding(top = if (compact) 8.dp else 13.dp),
+                                .padding(top = when {
+                                    compact -> 8.dp
+                                    compactSummary -> 10.dp
+                                    else -> 13.dp
+                                }),
                         )
                     }
                     SubscriptionListHeader(
@@ -248,6 +255,7 @@ private fun MonthlyExpensesCard(
     monthlyExpenses: String,
     subscriptionCount: String,
     yearlyExpenses: String,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -255,8 +263,8 @@ private fun MonthlyExpensesCard(
             modifier
                 .fillMaxWidth()
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(22.dp))
-                .padding(horizontal = 15.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+                .padding(horizontal = 15.dp, vertical = if (compact) 9.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp),
     ) {
         Row(
             modifier = Modifier.heightIn(min = 60.dp),
@@ -311,6 +319,7 @@ private fun MonthlyExpensesCard(
                 iconBackground = RecurraWelcomeMint,
                 value = subscriptionCount,
                 label = stringResource(R.string.home_subscriptions_count),
+                compact = compact,
                 modifier = Modifier.weight(1f),
             )
             StatisticsItem(
@@ -319,6 +328,7 @@ private fun MonthlyExpensesCard(
                 iconBackground = RecurraWelcomeRose,
                 value = yearlyExpenses,
                 label = stringResource(R.string.home_per_year),
+                compact = compact,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -332,14 +342,15 @@ private fun StatisticsItem(
     iconBackground: Color,
     value: String,
     label: String,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier =
             modifier
-                .heightIn(min = 60.dp)
+                .heightIn(min = if (compact) 56.dp else 60.dp)
                 .border(BorderStroke(2.dp, RecurraSand), RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

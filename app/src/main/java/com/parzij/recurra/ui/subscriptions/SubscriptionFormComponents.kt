@@ -10,10 +10,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,14 +34,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +76,27 @@ data class AddSubscriptionForm(
 
 internal val FieldShape = RoundedCornerShape(16.dp)
 private val DateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)
+private val RussianCalendarLocale = Locale.forLanguageTag("ru-RU")
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val RussianDatePickerSaver = listSaver<DatePickerState, Long>(
+    save = { state ->
+        listOf(
+            state.selectedDateMillis ?: Long.MIN_VALUE,
+            state.displayedMonthMillis,
+            if (state.displayMode == DisplayMode.Input) 1L else 0L,
+        )
+    },
+    restore = { saved ->
+        DatePickerState(
+            locale = RussianCalendarLocale,
+            initialSelectedDateMillis = saved[0].takeUnless { it == Long.MIN_VALUE },
+            initialDisplayedMonthMillis = saved[1],
+            initialDisplayMode = if (saved[2] == 1L) DisplayMode.Input else DisplayMode.Picker,
+        )
+    },
+)
+
 internal val FieldTextStyle =
     TextStyle(
         fontFamily = OnestFontFamily,
@@ -94,6 +115,7 @@ internal fun SubscriptionFormFields(
     onDateChange: (LocalDate) -> Unit,
     onPeriodSelected: (BillingPeriod) -> Unit,
     errors: Set<ValidationError> = emptySet(),
+    readOnly: Boolean = false,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -102,7 +124,9 @@ internal fun SubscriptionFormFields(
     val dateError = errors.message(ValidationError.FIRST_PAYMENT_DATE_REQUIRED)
     Column {
         FormField("Сервис", serviceError) {
-            SubscriptionTextField(form.service, onServiceChange, "Сервис", "Название сервиса")
+            SubscriptionTextField(
+                form.service, onServiceChange, "Сервис", "Название сервиса", readOnly = readOnly,
+            )
         }
         Spacer(Modifier.height(15.dp))
         FormField("Сумма списания", amountError) {
@@ -112,13 +136,14 @@ internal fun SubscriptionFormFields(
                 "Сумма списания",
                 stringResource(R.string.subscription_amount_placeholder),
                 suffix = "₽",
+                readOnly = readOnly,
                 icon = R.drawable.ic_receipt_text,
                 keyboardOptions =
                     KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done,
                     ),
-                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                onKeyboardAction = { focus.clearFocus() },
             )
         }
         Spacer(Modifier.height(15.dp))
@@ -159,7 +184,7 @@ internal fun SubscriptionFormFields(
         val configuration = LocalConfiguration.current
         val russianConfiguration =
             remember(configuration) {
-                Configuration(configuration).apply { setLocale(Locale.forLanguageTag("ru-RU")) }
+                Configuration(configuration).apply { setLocale(RussianCalendarLocale) }
             }
         val russianContext =
             remember(context, russianConfiguration) {
@@ -170,11 +195,12 @@ internal fun SubscriptionFormFields(
             LocalConfiguration provides russianConfiguration,
             LocalResources provides russianContext.resources,
         ) {
-            val picker =
-                rememberDatePickerState(
-                    initialSelectedDateMillis =
-                        form.date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+            val picker = rememberSaveable(saver = RussianDatePickerSaver) {
+                DatePickerState(
+                    locale = RussianCalendarLocale,
+                    initialSelectedDateMillis = form.date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
                 )
+            }
             val colors = DatePickerDefaults.colors(
                 containerColor = RecurraBackground,
                 titleContentColor = RecurraSlate,
@@ -285,20 +311,6 @@ private fun FormField(label: String, error: String? = null, content: @Composable
         )
 }
 
-private fun inlineSuffix(suffix: String) = VisualTransformation { value ->
-    if (value.isEmpty()) {
-        TransformedText(value, OffsetMapping.Identity)
-    } else {
-        TransformedText(
-            value + AnnotatedString("\u00A0$suffix"),
-            object : OffsetMapping {
-                override fun originalToTransformed(offset: Int): Int = offset
-                override fun transformedToOriginal(offset: Int): Int = offset.coerceAtMost(value.length)
-            },
-        )
-    }
-}
-
 @Composable
 private fun SubscriptionTextField(
     value: String,
@@ -307,32 +319,42 @@ private fun SubscriptionTextField(
     placeholder: String,
     @DrawableRes icon: Int? = null,
     suffix: String? = null,
+    readOnly: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
 ) {
+    val field = rememberTextFieldState(initialText = value)
+    val currentValue by rememberUpdatedState(value)
+    val onChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.collect { text ->
+            if (text != currentValue) onChange(text)
+        }
+    }
+
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = suffix == null,
-        visualTransformation = remember(suffix) {
-            if (suffix == null) VisualTransformation.None else inlineSuffix(suffix)
+        state = field,
+        readOnly = readOnly,
+        lineLimits = if (suffix == null) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
+        outputTransformation = remember(suffix) {
+            suffix?.let { OutputTransformation { if (length > 0) append("\u00A0$it") } }
         },
         textStyle = FieldTextStyle,
         cursorBrush = SolidColor(RecurraPlum),
         keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
+        onKeyboardAction = onKeyboardAction,
         modifier =
             Modifier.fillMaxWidth()
                 .heightIn(min = 60.dp)
                 .border(2.dp, RecurraSand, FieldShape)
                 .semantics { contentDescription = label },
-        decorationBox = { inner ->
+        decorator = { inner ->
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty() && placeholder.isNotEmpty())
+                    if (field.text.isEmpty() && placeholder.isNotEmpty())
                         Text(placeholder, style = FieldTextStyle, color = RecurraSlate)
                     inner()
                 }

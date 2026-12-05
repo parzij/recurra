@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -59,11 +61,12 @@ data class PaymentUi(
 
 internal data class PaymentDateText(val day: String, val month: String)
 
-internal fun formatPaymentDate(date: LocalDate): PaymentDateText =
-    PaymentDateText(
+internal fun formatPaymentDate(date: LocalDate): PaymentDateText {
+    val month: Month = date.month
+    return PaymentDateText(
         day = date.dayOfMonth.toString().padStart(2, '0'),
         month =
-            when (date.month) {
+            when (month) {
                 Month.JANUARY -> "янв"
                 Month.FEBRUARY -> "фев"
                 Month.MARCH -> "мар"
@@ -78,6 +81,7 @@ internal fun formatPaymentDate(date: LocalDate): PaymentDateText =
                 Month.DECEMBER -> "дек"
             },
     )
+}
 
 val DemoPayments =
     listOf(
@@ -121,7 +125,10 @@ fun PaymentsScreen(
         val screenMargin = dimensionResource(R.dimen.screen_margin)
         val empty = payments.isEmpty() && !loading && error == null
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(
+                if (empty) Modifier.verticalScroll(rememberScrollState()).padding(bottom = 120.dp)
+                else Modifier,
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (loading || error != null) {
@@ -137,7 +144,7 @@ fun PaymentsScreen(
                 )
             }
             if (empty) {
-                EmptyPaymentsState(Modifier.weight(1f, fill = false).padding(top = 20.dp))
+                EmptyPaymentsState(Modifier.padding(top = 20.dp))
             } else if (payments.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -163,7 +170,7 @@ private fun EmptyPaymentsState(modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.img_calendar_wallet),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(192.dp),
+            modifier = Modifier.fillMaxWidth().height(192.dp),
         )
         Text(
             text = stringResource(R.string.payments_empty_title),

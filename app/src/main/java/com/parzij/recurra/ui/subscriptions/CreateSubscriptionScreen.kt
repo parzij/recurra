@@ -86,6 +86,7 @@ internal fun CreateSubscriptionScreen(
             onDateChange,
             onPeriodSelected,
             errors = state.fieldErrors + draft.visibleErrors(validationErrors),
+            readOnly = !state.submission.canSubmit(),
         )
         Spacer(Modifier.height(24.dp))
         SubscriptionPrimaryButton(

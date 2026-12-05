@@ -95,7 +95,7 @@
     <string name="subscription_amount_placeholder">Введите сумму</string>
     <string name="error_email">Введите корректную почту</string>
     <string name="error_password">Введите пароль</string>
-    <string name="error_password_length">Пароль должен содержать не менее 6 символов</string>
+    <string name="error_password_length">Пароль должен содержать не менее 8 символов</string>
     <string name="error_password_match">Пароли не совпадают</string>
     <string name="error_terms">Примите условия использования</string>
     <string name="error_subscription_title">Введите название сервиса</string>

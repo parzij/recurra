@@ -4,8 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -29,11 +30,12 @@ fun LoginScreen(
     onLoginClick: (email: String, password: String) -> Unit = { _, _ -> },
     state: AuthUiState = AuthUiState(),
 ) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val email = rememberTextFieldState()
+    val password = remember { TextFieldState() }
     val submitting = state.operation != null
-    var showSubmittedEmailError by rememberSaveable { mutableStateOf(false) }
-    val canSubmit = !submitting && email.isNotBlank() && password.isNotEmpty()
+    var showSubmittedEmailError by rememberSaveable(email.text.toString()) { mutableStateOf(false) }
+    var showSubmittedPasswordError by remember(password.text) { mutableStateOf(false) }
+    val canSubmit = !submitting && email.text.isNotBlank() && password.text.isNotEmpty()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
@@ -41,7 +43,8 @@ fun LoginScreen(
             focus.clearFocus()
             keyboard?.hide()
             showSubmittedEmailError = true
-            onLoginClick(email, password)
+            showSubmittedPasswordError = true
+            onLoginClick(email.text.toString(), password.text.toString())
         }
     }
     AuthLayout(
@@ -57,27 +60,22 @@ fun LoginScreen(
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             AuthTextField(
                 email,
-                {
-                    email = it
-                    showSubmittedEmailError = false
-                },
                 R.string.auth_email,
                 R.drawable.ic_sms,
                 singleLine = false,
                 error = if (showSubmittedEmailError) state.validationMessage(ValidationError.INVALID_EMAIL) else null,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                keyboardActions =
-                    KeyboardActions(
-                        onNext = { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
-                    ),
+                onKeyboardAction = { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) },
             )
             AuthPasswordField(
                 password,
-                { password = it },
                 R.string.auth_password,
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                error = state.validationMessage(ValidationError.PASSWORD_REQUIRED),
+                onKeyboardAction = { submit() },
+                error = if (showSubmittedPasswordError) {
+                    state.validationMessage(ValidationError.PASSWORD_TOO_SHORT)
+                        ?: state.validationMessage(ValidationError.PASSWORD_REQUIRED)
+                } else null,
             )
         }
         Spacer(Modifier.height(20.dp))
