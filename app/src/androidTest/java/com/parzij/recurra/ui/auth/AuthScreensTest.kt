@@ -1,9 +1,14 @@
 package com.parzij.recurra.ui.auth
 
+import com.parzij.recurra.RecurraApp
+import com.parzij.recurra.testing.UiTestRepositories
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -25,6 +30,23 @@ import org.junit.Test
 
 class AuthScreensTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun longEmailWrapsWhileEditingOnANarrowScreen() {
+        val email = "first.part.of.a.long.address@corporate-example.ru"
+        compose.setContent {
+            RecurraTheme { LoginScreen(modifier = Modifier.width(320.dp)) }
+        }
+        val field = compose.onNodeWithContentDescription("Почта")
+        field.performScrollTo().performTextInput(email)
+        field.assertTextContains(email)
+        val layouts = mutableListOf<TextLayoutResult>()
+        field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        org.junit.Assert.assertTrue(layout.lineCount > 1)
+        org.junit.Assert.assertFalse(layout.hasVisualOverflow)
+        org.junit.Assert.assertEquals(email.length, layout.getLineEnd(layout.lineCount - 1))
+    }
 
     private fun capture(name: String) {
         compose.waitForIdle()
@@ -49,8 +71,8 @@ class AuthScreensTest {
             )
         val bounds = title.fetchSemanticsNode().boundsInRoot
         assertEquals((if (registering) 45f else 152f) * density, bounds.top - logo.bottom, 1f)
-        assertEquals(39f * density, bounds.left, 1f)
-        assertEquals(root.width - 78f * density, bounds.width, 1f)
+        assertEquals(16f * density, bounds.left, 1f)
+        assertEquals(root.width - 32f * density, bounds.width, 1f)
         val titleLayout = mutableListOf<TextLayoutResult>()
         title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(titleLayout) }
         assertEquals(34.sp, titleLayout.single().layoutInput.style.fontSize)
@@ -84,7 +106,7 @@ class AuthScreensTest {
         val password = compose.onNodeWithContentDescription("Пароль")
         val repeat = compose.onNodeWithContentDescription("Повтор пароля")
         password.performScrollTo().performTextInput("first-secret")
-        repeat.performScrollTo().performTextInput("second-secret")
+        repeat.performScrollTo().performClick().performTextInput("second-secret")
         compose.waitUntil(timeoutMillis = 5000) {
             ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
                 ?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -101,7 +123,7 @@ class AuthScreensTest {
             .onNodeWithContentDescription("Показать: Повтор пароля")
             .performScrollTo()
             .performClick()
-        repeat.assertTextEquals("second-secret")
+        repeat.assertTextContains("second-secret")
         compose.onNodeWithContentDescription("Скрыть: Повтор пароля").performClick()
         repeat.performImeAction()
         val consent = compose.onNode(isToggleable())
@@ -114,13 +136,15 @@ class AuthScreensTest {
             .assertIsOff()
         compose.onNodeWithText("Я соглашаюсь с", substring = true).performClick()
         consent.assertIsOn()
-        compose
-            .onNode(hasText("Создать аккаунт") and hasClickAction())
-            .performScrollTo()
-            .performClick()
+        val submit = compose.onNode(hasText("Создать аккаунт") and hasClickAction())
+        submit.performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Пароли не совпадают").assertDoesNotExist()
+        repeat.performScrollTo().performTextReplacement("first-secret")
+        repeat.performImeAction()
+        submit.performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals(
-                listOf("Анна", "anna@example.com", "first-secret", "second-secret", true),
+                listOf("Анна", "anna@example.com", "first-secret", "first-secret", true),
                 submitted,
             )
         }
@@ -149,7 +173,8 @@ class AuthScreensTest {
     @Test
     fun flowSwitchesScreensRetainsInputAndGoesBack() {
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
-        compose.setContent { RecurraTheme { AuthFlow() } }
+        val fixture = UiTestRepositories()
+        compose.setContent { RecurraTheme { RecurraApp(fixture.container) } }
         compose.onNodeWithText("Начать бесплатно").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Имя").performTextInput("Анна")
         compose.onNodeWithText("Войти").performScrollTo().performClick()

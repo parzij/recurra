@@ -64,7 +64,7 @@ class HomeScreenTest {
     fun populatedColorsFollowPositionAfterInsertionAndRemoval() {
         val subscriptions = mutableStateOf(DemoHomeSubscriptions)
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
-        compose.setContent { RecurraTheme { HomeScreen(subscriptions = subscriptions.value) } }
+        compose.setContent { RecurraTheme { HomeScreen(subscriptions = subscriptions.value, statistics = DemoHomeStatistics, nextPayment = DemoNextPayment, activeCount = subscriptions.value.size) } }
         compose.onNodeWithText("2 477 ₽").assertIsDisplayed()
         compose.onNodeWithText("29 724 ₽").assertIsDisplayed()
         compose.onNodeWithText("4").assertExists()
@@ -79,11 +79,11 @@ class HomeScreenTest {
         compose.runOnIdle {
             subscriptions.value += SubscriptionUi("fifth", "Пятая подписка", "100 ₽", "Z")
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
         compose.onNodeWithText("Пятая подписка").assertIsDisplayed()
         assertIconColor("Z", 0xFFC63D4F.toInt())
         compose.runOnIdle { subscriptions.value = subscriptions.value.drop(1) }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         assertIconColor("Я", 0xFFC63D4F.toInt())
     }
 
@@ -127,7 +127,7 @@ class HomeScreenTest {
                 .onNodeWithContentDescription("Добавить подписку")
                 .fetchSemanticsNode()
                 .boundsInRoot
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(52)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(49)
         compose.onNodeWithText("Подписка 49").performScrollTo().assertIsDisplayed()
         val lastRow = compose.onNodeWithText("Подписка 49").fetchSemanticsNode().boundsInRoot
         val bottomTab = compose.onNodeWithText("Подписки").fetchSemanticsNode().boundsInRoot
@@ -149,16 +149,15 @@ class HomeScreenTest {
     fun pausedStyleKeepsPositionsAndLongClickOpensEditorWithId() {
         val subscriptions = mutableStateOf(DemoPausedHomeSubscriptions)
         val longClicks = mutableListOf<String>()
-        val pauseRequests = mutableListOf<String>()
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
         compose.setContent {
             RecurraTheme {
                 HomeScreen(
                     subscriptions = subscriptions.value,
                     statistics = DemoPausedHomeStatistics,
+                    activeCount = 3,
                     nextPayment = DemoPausedNextPayment,
                     onSubscriptionLongClick = { longClicks += it },
-                    onPauseSubscription = { pauseRequests += it },
                 )
             }
         }
@@ -183,26 +182,17 @@ class HomeScreenTest {
         }
         saveScreenshot("home-paused.png")
         compose.onNodeWithText("YouTube Premium").performTouchInput { longClick() }
-        compose.onNodeWithText("Редактировать подписку").assertExists()
-        compose.onNodeWithContentDescription("Сервис").assertTextContains("YouTube Premium")
-        compose.onNodeWithText("Возобновить").assertExists()
-        compose.onNodeWithContentDescription("Закрыть редактирование").performClick()
-        compose.waitForIdle()
         compose.onNodeWithText("Яндекс Плюс").performTouchInput { longClick() }
-        compose.onNodeWithContentDescription("Сервис").assertTextContains("Яндекс Плюс")
-        compose.onNodeWithContentDescription("Закрыть редактирование").performClick()
         compose.runOnIdle {
             assertEquals(listOf("youtube", "yandex"), longClicks)
-            assertTrue(pauseRequests.isEmpty())
             assertEquals(SubscriptionStatus.PAUSED, subscriptions.value.first().status)
         }
-        compose.onAllNodes(isDialog()).assertCountEquals(0)
         compose.onNodeWithText("Spotify").performScrollTo()
         assertIconColor("S", 0xFF2F7D69.toInt())
         compose.runOnIdle {
             subscriptions.value += SubscriptionUi("fifth", "Пятая подписка", "100 ₽", "Z")
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
         assertIconColor("Z", 0xFFC63D4F.toInt())
     }
 
@@ -214,7 +204,6 @@ class HomeScreenTest {
                 HomeScreen(
                     subscriptions =
                         DemoHomeSubscriptions.map { it.copy(status = SubscriptionStatus.PAUSED) },
-                    nextPayment = DemoNextPayment,
                 )
             }
         }

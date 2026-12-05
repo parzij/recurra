@@ -1,5 +1,10 @@
 package com.parzij.recurra.ui.navigation
 
+import com.parzij.recurra.testing.expectedGreeting
+import androidx.test.core.app.ApplicationProvider
+import com.parzij.recurra.testing.TestRecurraApplication
+import com.parzij.recurra.testing.UiTestRepositories
+import org.junit.After
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.WindowInsetsController
@@ -11,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.parzij.recurra.testing.captureDeviceScreenshot
 import com.parzij.recurra.MainActivity
 import java.io.File
 import org.junit.Assert.*
@@ -18,6 +24,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class MainActivityUiFlowTest {
+    @After
+    fun resetRepositories() {
+        ApplicationProvider.getApplicationContext<TestRecurraApplication>().fixture = UiTestRepositories()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private fun tab(label: String) =
@@ -31,7 +42,47 @@ class MainActivityUiFlowTest {
     }
 
     @Test
-    fun debugRegistrationLoginTabsAndSystemNavigation() {
+    fun rejectsUnknownDomainAndWaitsForVerifiedMailbox() {
+        val fixture = ApplicationProvider.getApplicationContext<TestRecurraApplication>().fixture
+        fixture.pendingEmail = "demo@example.com"
+        compose.onNodeWithText("Начать бесплатно").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Имя").performTextInput("Мария")
+        val email = compose.onNodeWithContentDescription("Почта")
+        email.performTextInput("test@test.hahah")
+        compose.onNodeWithContentDescription("Пароль").performScrollTo().performTextInput("ui-only-pass")
+        compose.onNodeWithContentDescription("Повтор пароля").performScrollTo().performTextInput("ui-only-pass")
+        compose.onNodeWithContentDescription("Повтор пароля").performImeAction()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        val submit = compose.onNode(hasText("Создать аккаунт") and hasClickAction())
+        submit.performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Введите корректную почту").assertDoesNotExist()
+        submit.performClick()
+        compose.onNodeWithText("Введите корректную почту").assertExists()
+
+        email.performScrollTo().performTextReplacement("demo@example.com")
+        email.assertTextContains("demo@example.com").performImeAction()
+        compose.onNodeWithContentDescription("Пароль").performImeAction()
+        compose.onNodeWithContentDescription("Повтор пароля").performImeAction()
+        compose.waitUntil(5_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) != true
+        }
+        submit.performScrollTo().assertIsEnabled().performClick()
+        val verificationTitle = compose.onNodeWithText("Подтвердите почту")
+        compose.waitUntil(5_000) { verificationTitle.isDisplayed() }
+        verificationTitle.assertIsDisplayed()
+        tab("Подписки").assertDoesNotExist()
+        val check = compose.onNodeWithText("Проверить подтверждение")
+        check.performClick()
+        compose.onNodeWithText("Почта ещё не подтверждена.").assertIsDisplayed()
+
+        compose.runOnIdle { fixture.pendingEmail = null }
+        check.performClick()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertIsDisplayed()
+    }
+
+    @Test
+    fun registrationLoginTabsAndSystemNavigation() {
         compose.onNodeWithText("Начать бесплатно").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Имя").performTextInput("Мария")
         compose.onNodeWithContentDescription("Почта").performTextInput("demo@example.com")
@@ -49,7 +100,7 @@ class MainActivityUiFlowTest {
             .onNode(hasText("Создать аккаунт") and hasClickAction())
             .performScrollTo()
             .performClick()
-        compose.onNodeWithText("Добрый день, Мария").assertExists()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertExists()
         tab("Подписки").assertIsSelected()
         for (label in listOf("Подписки", "Списания", "Профиль")) {
             tab(label).performClick().assertIsSelected()
@@ -66,19 +117,20 @@ class MainActivityUiFlowTest {
             }
         }
         tab("Подписки").performClick().assertIsSelected()
-        compose.onNodeWithText("Добрый день, Мария").assertExists()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertExists()
         tab("Списания").performClick().assertIsSelected()
         compose.onNodeWithText("Ближайшие списания").assertExists()
         tab("Профиль").performClick().assertIsSelected()
         tab("Профиль").performClick()
         back()
         tab("Подписки").assertIsSelected()
-        compose.onNodeWithText("Добрый день, Мария").assertExists()
-        compose.onNodeWithContentDescription("Профиль").performClick()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertExists()
+        compose.onNodeWithContentDescription("Профиль").assertDoesNotExist()
+        tab("Профиль").performClick()
         tab("Профиль").assertIsSelected()
         tab("Подписки").performClick().assertIsSelected()
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithText("Добрый день, Мария").assertExists()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertExists()
         tab("Подписки").assertIsSelected().assertWidthIsEqualTo(110.dp).assertHeightIsEqualTo(65.dp)
 
         val window = compose.activity.window
@@ -101,7 +153,7 @@ class MainActivityUiFlowTest {
         val rootBounds = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val panelBounds = panel.fetchSemanticsNode().boundsInRoot
         compose.waitForIdle()
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val bitmap = captureDeviceScreenshot()
         val plum = Color.rgb(85, 43, 91)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.cacheDir, "debug-ui-home-system.png").outputStream().use {

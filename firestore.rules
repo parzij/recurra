@@ -27,7 +27,7 @@ service cloud.firestore {
     function validSubscription(data) {
       let fields = ['title', 'price', 'periodMonths', 'firstPaymentDate', 'status', 'createdAt', 'updatedAt'];
       return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
-        && nonBlank(data.title) && data.price is int && data.price > 0
+        && nonBlank(data.title) && data.price is int && data.price >= 0
         && data.periodMonths is int && data.periodMonths in [1, 3, 6, 12]
         && validDate(data.firstPaymentDate)
         && data.status in ['ACTIVE', 'PAUSED']

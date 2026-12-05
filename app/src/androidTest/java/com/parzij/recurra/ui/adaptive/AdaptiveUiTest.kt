@@ -1,6 +1,7 @@
 package com.parzij.recurra.ui.adaptive
 
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
 import com.parzij.recurra.ui.home.HomeScreen
 import com.parzij.recurra.ui.payments.PaymentsScreen
 import com.parzij.recurra.ui.profile.ProfileScreen
@@ -25,9 +27,12 @@ class AdaptiveUiTest {
         val size = mutableStateOf(DpSize(412.dp, 917.dp))
         val scale = mutableStateOf(1f)
         val screen = mutableStateOf(0)
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
         compose.setContent {
             DeviceConfigurationOverride(
-                DeviceConfigurationOverride.ForcedSize(size.value) then
+                // Keep the host's portrait cutout and navigation bar out of the simulated viewports.
+                DeviceConfigurationOverride.WindowInsets(WindowInsetsCompat.CONSUMED) then
+                    DeviceConfigurationOverride.ForcedSize(size.value) then
                     DeviceConfigurationOverride.FontScale(scale.value)
             ) {
                 RecurraTheme {
@@ -77,9 +82,9 @@ class AdaptiveUiTest {
                                 layout.getLineBottom(it) <= layout.size.height + 1f
                         }
                     assertTrue("$dimensions font=$fontScale $label size=${layout.size}", linesFit)
-                    compose.onNodeWithContentDescription("Добавить подписку").assertIsDisplayed()
+                    val fab = compose.onNodeWithContentDescription("Добавить подписку")
+                    assertTrue("$dimensions font=$fontScale $label FAB", fab.isDisplayed())
                     if (destination == 1) {
-                        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
                         compose
                             .onNodeWithText("Списаний пока нет")
                             .performScrollTo()
