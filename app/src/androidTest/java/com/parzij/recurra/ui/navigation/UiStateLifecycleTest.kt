@@ -1,5 +1,9 @@
 package com.parzij.recurra.ui.navigation
 
+import androidx.test.core.app.ApplicationProvider
+import com.parzij.recurra.testing.TestRecurraApplication
+import com.parzij.recurra.testing.UiTestRepositories
+import org.junit.After
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.parzij.recurra.MainActivity
@@ -7,6 +11,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class UiStateLifecycleTest {
+    @After
+    fun resetRepositories() {
+        ApplicationProvider.getApplicationContext<TestRecurraApplication>().fixture = UiTestRepositories()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test

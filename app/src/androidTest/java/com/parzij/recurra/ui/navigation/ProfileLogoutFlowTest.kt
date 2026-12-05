@@ -1,5 +1,7 @@
 package com.parzij.recurra.ui.navigation
 
+import com.parzij.recurra.RecurraApp
+import com.parzij.recurra.testing.UiTestRepositories
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -7,7 +9,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.parzij.recurra.ui.auth.AuthFlow
 import com.parzij.recurra.ui.theme.RecurraTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -62,7 +63,7 @@ class ProfileLogoutFlowTest {
 
     @Test
     fun logoutClearsProtectedBackStackAndAnotherLoginUsesItsOwnIdentity() {
-        var logoutCalls = 0
+        val fixture = UiTestRepositories()
         var backReachedActivity = 0
         compose.activityRule.scenario.onActivity { activity ->
             activity.enableEdgeToEdge()
@@ -76,7 +77,7 @@ class ProfileLogoutFlowTest {
                 },
             )
         }
-        compose.setContent { RecurraTheme { AuthFlow(onLogout = { logoutCalls++ }) } }
+        compose.setContent { RecurraTheme { RecurraApp(fixture.container) } }
         compose.onNodeWithText("Начать бесплатно").performScrollTo().performClick()
         register("Александр", "alex@example.com")
         tab("Списания").performClick()
@@ -88,7 +89,7 @@ class ProfileLogoutFlowTest {
         compose
             .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
             .assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, logoutCalls) }
+        compose.runOnIdle { assertEquals(1, fixture.logoutCalls) }
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertEquals(1, backReachedActivity) }
         compose.onNodeWithText("С возвращением").assertIsDisplayed()
@@ -107,7 +108,7 @@ class ProfileLogoutFlowTest {
         compose.onNodeWithText("maria@example.com").assertIsDisplayed()
         compose.onNodeWithText("Александр").assertDoesNotExist()
         compose.onNodeWithText("Выйти из аккаунта").performClick()
-        compose.runOnIdle { assertEquals(3, logoutCalls) }
+        compose.runOnIdle { assertEquals(3, fixture.logoutCalls) }
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertEquals(2, backReachedActivity) }
         compose.onNodeWithText("С возвращением").assertIsDisplayed()

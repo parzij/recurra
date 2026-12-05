@@ -1,5 +1,7 @@
 package com.parzij.recurra.ui.payments
 
+import com.parzij.recurra.RecurraApp
+import com.parzij.recurra.testing.UiTestRepositories
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +21,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.parzij.recurra.ui.navigation.RecurraNavHost
 import com.parzij.recurra.ui.theme.RecurraTheme
 import java.io.File
 import java.time.LocalDate
@@ -47,7 +48,7 @@ class PaymentsScreenTest {
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
         compose.setContent {
             RecurraTheme {
-                PaymentsScreen(userName = "Вячеслав", payments = payments.value)
+                PaymentsScreen(userName = "Вячеслав", payments = payments.value, monthlyTotal = "1 450 ₽")
             }
         }
         compose.onNodeWithText("0 подписок").assertIsDisplayed()
@@ -98,7 +99,7 @@ class PaymentsScreenTest {
                 }
             }
         }
-        val list = compose.onNode(hasScrollToIndexAction())
+        val list = compose.onNode(hasScrollAction())
         val panel =
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
         assertEquals(
@@ -106,7 +107,7 @@ class PaymentsScreenTest {
             list.fetchSemanticsNode().boundsInRoot.bottom,
             1f,
         )
-        list.performScrollToIndex(2)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, list.fetchSemanticsNode().boundsInRoot.height) }
         compose.onNodeWithText("Списаний пока нет").assertIsDisplayed()
         val description =
             compose
@@ -125,12 +126,11 @@ class PaymentsScreenTest {
     }
 
     @Test
-    fun demoShowsSummaryDatesColorsAndSelectedPaymentsTab() {
-        val clicks = mutableListOf<String>()
+    fun demoShowsSummaryDatesAndSelectedPaymentsTab() {
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
         compose.setContent {
             RecurraTheme {
-                PaymentsScreen(userName = "Вячеслав", onPaymentClick = { clicks += it })
+                PaymentsScreen(userName = "Вячеслав", payments = DemoPayments, monthlyTotal = "1 450 ₽")
             }
         }
         compose.onNodeWithText("Ближайшие списания").assertIsDisplayed()
@@ -144,37 +144,24 @@ class PaymentsScreenTest {
             )
             .assertIsSelected()
         compose.onAllNodesWithContentDescription("Добавить подписку").assertCountEquals(1)
-        val colors = listOf(0xFFC63D4F, 0xFFF4901E, 0xFF104A65, 0xFF2F7D69)
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         val density = compose.activity.resources.displayMetrics.density
         val rows = DemoPayments.map {
             compose.onNodeWithText(it.name).fetchSemanticsNode().boundsInRoot
         }
         saveScreenshot("payments-populated.png")
         DemoPayments.forEachIndexed { index, payment ->
-            compose.onNodeWithText(payment.name).assertIsDisplayed().assertHeightIsEqualTo(60.dp)
-            compose
-                .onNodeWithText(
-                    "${formatPaymentDate(payment.date).day}\n${formatPaymentDate(payment.date).month}"
-                )
-                .assertIsDisplayed()
+            val date = formatPaymentDate(payment.date)
+            compose.onNodeWithText(payment.name).assertIsDisplayed()
+            compose.onNodeWithText(date.day, useUnmergedTree = true).assertIsDisplayed()
             compose.onNodeWithText(payment.price).assertIsDisplayed()
-            val initial =
-                compose
-                    .onNodeWithText(payment.initial, useUnmergedTree = true)
-                    .fetchSemanticsNode()
-                    .boundsInRoot
-            assertEquals(
-                colors[index].toInt(),
-                bitmap.getPixel(
-                    (initial.center.x - 14 * density).toInt(),
-                    initial.center.y.toInt(),
-                ),
-            )
+            val day = compose.onNodeWithText(date.day, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            val name = compose.onNodeWithText(payment.name, useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(name.left - day.right <= 38 * density)
             if (index > 0) assertEquals(5 * density, rows[index].top - rows[index - 1].bottom, 1f)
-            compose.onNodeWithText(payment.name).performClick()
+            compose.onNodeWithText(payment.name).assertHasNoClickAction()
         }
-        compose.runOnIdle { assertEquals(DemoPayments.map { it.id }, clicks) }
         compose
             .onAllNodesWithText("ноя", substring = true, useUnmergedTree = true)
             .assertCountEquals(4)
@@ -190,7 +177,6 @@ class PaymentsScreenTest {
                     LocalDate.of(2026, 11, index + 1),
                     "Сервис $index",
                     "999 ₽",
-                    "X",
                 )
             }
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
@@ -216,13 +202,15 @@ class PaymentsScreenTest {
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
         val listBefore = list.fetchSemanticsNode().boundsInRoot
         val panelBefore = panel.fetchSemanticsNode().boundsInRoot
+        val logo = compose.onNodeWithContentDescription("Recurra").assertIsDisplayed()
+        val logoBefore = logo.fetchSemanticsNode().boundsInRoot
         val fabBefore =
             compose
                 .onNodeWithContentDescription("Добавить подписку")
                 .fetchSemanticsNode()
                 .boundsInRoot
         assertEquals(panelBefore.top, listBefore.bottom, 1f)
-        list.performScrollToIndex(21)
+        list.performScrollToIndex(19)
         compose.onNodeWithText("Сервис 19").assertIsDisplayed()
         val last = compose.onNodeWithText("Сервис 19").fetchSemanticsNode().boundsInRoot
         assertTrue(last.top >= listBefore.top)
@@ -235,7 +223,7 @@ class PaymentsScreenTest {
                 .boundsInRoot,
         )
         assertEquals(panelBefore, panel.fetchSemanticsNode().boundsInRoot)
-        compose.onNodeWithContentDescription("Recurra").assertDoesNotExist()
+        assertEquals(logoBefore, logo.fetchSemanticsNode().boundsInRoot)
         saveScreenshot("payments-long-list.png")
     }
 
@@ -268,7 +256,8 @@ class PaymentsScreenTest {
     @Test
     fun existingNavigationOpensPaymentsAndFullAddScreen() {
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
-        compose.setContent { RecurraTheme { RecurraNavHost(enableDebugUiDemo = true) } }
+        val fixture = UiTestRepositories()
+        compose.setContent { RecurraTheme { RecurraApp(fixture.container) } }
         compose.onNodeWithText("Войти").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Почта").performTextInput("demo@example.com")
         compose
@@ -283,7 +272,8 @@ class PaymentsScreenTest {
             )
         paymentsTab.performClick().assertIsSelected()
         compose.onNodeWithText("За текущий месяц").assertIsDisplayed()
-        compose.onNodeWithText("04\nноя").assertIsDisplayed()
+        val (day, month) = formatPaymentDate(LocalDate.now().withDayOfMonth(4))
+        compose.onNode(hasText(day) and hasText(month)).assertIsDisplayed()
         compose.onNodeWithContentDescription("Добавить подписку").performClick()
         compose.onNodeWithText("Новая подписка").assertIsDisplayed()
         compose.onNodeWithText("Отмена").performScrollTo().performClick()

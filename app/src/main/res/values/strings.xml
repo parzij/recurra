@@ -99,7 +99,7 @@
     <string name="error_password_match">Пароли не совпадают</string>
     <string name="error_terms">Примите условия использования</string>
     <string name="error_subscription_title">Введите название сервиса</string>
-    <string name="error_subscription_price">Введите целую сумму больше нуля</string>
+    <string name="error_subscription_price">Введите целую сумму в рублях</string>
     <string name="error_subscription_price_range">Сумма слишком велика</string>
     <string name="error_subscription_date">Выберите дату списания</string>
     <string name="error_subscription_period">Выберите периодичность</string>

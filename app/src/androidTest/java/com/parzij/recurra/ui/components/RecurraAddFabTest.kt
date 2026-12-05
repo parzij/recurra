@@ -64,7 +64,7 @@ class RecurraAddFabTest {
                         .fetchSemanticsNode()
                         .boundsInRoot
                 assertEquals(15f * density, root.right - button.right, 1f)
-                assertEquals(40f * density, bottom.top - button.bottom, 1f)
+                assertEquals(24f * density, bottom.top - button.bottom, 1f)
             }
         }
     }

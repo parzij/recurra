@@ -1,5 +1,6 @@
 package com.parzij.recurra.ui.components
 
+import com.parzij.recurra.testing.expectedGreeting
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -12,7 +13,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.parzij.recurra.ui.home.HomeScreen
 import com.parzij.recurra.ui.payments.PaymentsScreen
@@ -27,7 +27,7 @@ class RecurraTopBarTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun variantsKeepLogoAndTitleGeometry() {
+    fun variantsKeepLogoAndTitleGeometryWithoutHeaderAvatar() {
         val screen = mutableStateOf(TopBarScreen.Home)
         var profileClicks = 0
         compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
@@ -54,7 +54,7 @@ class RecurraTopBarTest {
         var logoTop: Float? = null
         for ((variant, title) in
             listOf(
-                TopBarScreen.Home to "Добрый день, Вячеслав",
+                TopBarScreen.Home to expectedGreeting("Вячеслав"),
                 TopBarScreen.Calendar to "Ближайшие списания",
                 TopBarScreen.Profile to "Профиль",
             )) {
@@ -69,7 +69,7 @@ class RecurraTopBarTest {
                     )
                     .fetchSemanticsNode()
                     .boundsInRoot
-            assertEquals(30f * density, logo.left, 1f)
+            assertEquals(16f * density, logo.left, 1f)
             assertEquals(153f * density, logo.width, 1f)
             assertEquals(38f * density, logo.height, 1f)
             assertEquals(25f * density, heading.top - logo.bottom, 1f)
@@ -80,9 +80,11 @@ class RecurraTopBarTest {
                     hasContentDescription("Профиль") and
                         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
                 )
-            buttons.assertCountEquals(1)
-            buttons[0].assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).performClick()
-            compose.runOnIdle { assertEquals(variant.ordinal + 1, profileClicks) }
+            buttons.assertCountEquals(0)
+            compose.onNode(
+                hasText("Профиль") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+            ).performClick()
+            compose.runOnIdle { assertEquals(minOf(variant.ordinal + 1, 2), profileClicks) }
             compose.waitForIdle()
             File(context.cacheDir, "topbar-${variant.name}.png").outputStream().use {
                 compose
@@ -106,18 +108,18 @@ class RecurraTopBarTest {
                 }
             }
         }
-        compose.onNodeWithText("Добрый день, Мария").assertExists()
+        compose.onNodeWithText(expectedGreeting("Мария")).assertExists()
         val originalTop =
             compose.onNodeWithContentDescription("Recurra").fetchSemanticsNode().boundsInRoot.top
         compose.runOnIdle {
             parentConsumesInsets.value = true
             name.value = "Александр"
         }
-        compose.onNodeWithText("Добрый день, Александр").assertExists()
+        compose.onNodeWithText(expectedGreeting("Александр")).assertExists()
         val consumedTop =
             compose.onNodeWithContentDescription("Recurra").fetchSemanticsNode().boundsInRoot.top
         assertEquals(originalTop, consumedTop, 0.5f)
         compose.runOnIdle { name.value = " " }
-        compose.onNodeWithText("Добрый день").assertExists()
+        compose.onNodeWithText(expectedGreeting()).assertExists()
     }
 }

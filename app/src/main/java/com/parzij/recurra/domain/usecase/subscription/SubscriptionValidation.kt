@@ -23,7 +23,6 @@ object SubscriptionValidation {
             digits.isEmpty() || digits.any { it !in '0'..'9' } ->
                 errors.add(ValidationError.INVALID_PRICE)
             amount == null -> errors.add(ValidationError.PRICE_OUT_OF_RANGE)
-            amount == 0L -> errors.add(ValidationError.INVALID_PRICE)
         }
         if (firstPaymentDate == null) errors.add(ValidationError.FIRST_PAYMENT_DATE_REQUIRED)
         if (billingPeriod == null) errors.add(ValidationError.BILLING_PERIOD_REQUIRED)

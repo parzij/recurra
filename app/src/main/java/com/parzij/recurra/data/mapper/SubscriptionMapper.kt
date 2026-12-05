@@ -27,7 +27,7 @@ internal fun SubscriptionDto.toDomain(id: String): Subscription =
     Subscription(
         id = id,
         title = title.takeUnless(String::isBlank) ?: invalidField("title"),
-        price = price.takeIf { it > 0 } ?: invalidField("price"),
+        price = price.takeIf { it >= 0 } ?: invalidField("price"),
         billingPeriod = BillingPeriod.entries.firstOrNull { it.months.toLong() == periodMonths }
             ?: invalidField("periodMonths"),
         firstPaymentDate = parseCalendarDate(firstPaymentDate),
@@ -38,7 +38,7 @@ internal fun SubscriptionDto.toDomain(id: String): Subscription =
 internal fun SubscriptionDetails.toFirestoreUpdateFields(): Map<String, Any> =
     mapOf(
         "title" to (title.takeUnless(String::isBlank) ?: invalidField("title")),
-        "price" to (price.takeIf { it > 0 } ?: invalidField("price")),
+        "price" to (price.takeIf { it >= 0 } ?: invalidField("price")),
         "periodMonths" to billingPeriod.months.toLong(),
         "firstPaymentDate" to firstPaymentDate.toString().also {
             if (!calendarDatePattern.matches(it)) invalidField("firstPaymentDate")

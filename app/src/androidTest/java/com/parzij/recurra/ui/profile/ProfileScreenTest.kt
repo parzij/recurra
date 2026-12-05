@@ -67,9 +67,9 @@ class ProfileScreenTest {
         val cardBounds = card.fetchSemanticsNode().boundsInRoot
         val buttonBounds = button.fetchSemanticsNode().boundsInRoot
         val rootBounds = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertEquals(rootBounds.width - 60 * density, cardBounds.width, 1f)
+        assertEquals(rootBounds.width - 32 * density, cardBounds.width, 1f)
         assertEquals(cardBounds.width, buttonBounds.width, 1f)
-        assertEquals(30 * density, cardBounds.left, 1f)
+        assertEquals(16 * density, cardBounds.left, 1f)
         assertEquals(13 * density, buttonBounds.top - cardBounds.bottom, 1f)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.cacheDir, "profile-populated.png").outputStream().use {
@@ -81,6 +81,24 @@ class ProfileScreenTest {
         }
         button.performClick()
         compose.runOnIdle { assertEquals(1, logoutCalls) }
+    }
+
+    @Test
+    fun profileKeepsDomainAndSuffixTogetherWhenEmailDoesNotFit() {
+        val email = "long-address@corporate-example.ru"
+        compose.setContent {
+            RecurraTheme {
+                ProfileScreen("Александр", email, 0, onLogout = {}, modifier = Modifier.width(320.dp))
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(email).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            it(layouts)
+        }
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 1)
+        val lastLine = layout.layoutInput.text.text.substring(layout.getLineStart(layout.lineCount - 1))
+        assertEquals("@corporate-example.ru", lastLine.replace("\u2060", ""))
     }
 
     @Test
